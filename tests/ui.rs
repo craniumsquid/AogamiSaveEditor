@@ -366,3 +366,16 @@ fn raises_a_demons_stat_through_its_bonuses() {
     assert_eq!(save.demon_stat(1, 2), Some((21, 0, 21)));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn skills_are_shown_by_name() {
+    let (dir, mut ui) = app_with_game("skills");
+    ui.click("SLOT 07");
+    // The sample's first demon, number 115, has skill 215 in its first slot.
+    ui.click("Demons");
+    assert!(ui.sees("SKILLS"));
+    assert!(ui.sees("Skill 215"));
+    ui.set_scale(2.0);
+    ui.snapshot("14-demon-skills");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

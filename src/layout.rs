@@ -249,6 +249,11 @@ pub mod demon {
     pub const SKILL_COUNT: usize = 8;
 }
 
+/// The Nahobino's skills: 8 × (u32 how learned, u32 skill ID), 0 for an empty slot. A demon
+/// has the same at [`demon::SKILLS`] in its record.
+pub const NAHOBINO_SKILLS: usize = 0xa38;
+pub const SKILL_SLOTS: usize = 8;
+
 /// After the demon table: which demons are in the party menu and summoned.
 pub const PARTY_ORDER: usize = 0x3d10;
 pub const SUMMONED: usize = 0x3d2e;

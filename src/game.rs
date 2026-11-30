@@ -210,6 +210,17 @@ impl GameSave {
             .collect()
     }
 
+    /// The Nahobino's skill IDs, by slot, 0 for an empty slot.
+    pub fn nahobino_skills(&self) -> [u32; layout::SKILL_SLOTS] {
+        std::array::from_fn(|i| self.uint(layout::NAHOBINO_SKILLS + i * 8 + 4, 4) as u32)
+    }
+
+    /// A demon's skill IDs, by slot, 0 for an empty slot.
+    pub fn demon_skills(&self, slot: usize) -> Option<[u32; layout::SKILL_SLOTS]> {
+        let at = self.demon_at(slot).ok()? + demon::SKILLS;
+        Some(std::array::from_fn(|i| self.uint(at + i * 8 + 4, 4) as u32))
+    }
+
     /// A stat's natural part: its level's value plus the points assigned.
     pub fn natural(&self, key: &str) -> u64 {
         let f = layout::field_named(key).expect("a known stat");

@@ -8,6 +8,7 @@
 //! | --- | --- |
 //! | `L10N/en/Blueprints/Gamedata/BinTable/Item/ItemName` | A name per item ID, in ID order |
 //! | `L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName` | A name per demon ID |
+//! | `L10N/en/Blueprints/Gamedata/BinTable/Battle/Skill/SkillName` | A name per skill: row `n` is skill ID `n + 1` |
 //! | `Blueprints/Gamedata/BinTable/Item/ItemTable` | Item limits: consumables in table 0 (ID at `+0x10`, limit at `+0x3a`), key items in table 3 (ID at `+0`, limit at `+5`) |
 
 pub mod pak;
@@ -22,6 +23,7 @@ const CONTENT: &str = "Project/Content/";
 const ITEM_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Item/ItemName.uexp";
 const DEMON_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName.uexp";
 const ITEM_TABLE: &str = "Blueprints/Gamedata/BinTable/Item/ItemTable.uexp";
+const SKILL_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Battle/Skill/SkillName.uexp";
 
 /// The game's folder name in a Steam library.
 pub const FOLDER: &str = "SMT5V";
@@ -33,6 +35,8 @@ pub struct GameData {
     /// The name of each item ID, as the game's table has it (unused ones say so).
     item_names: Vec<String>,
     demon_names: Vec<String>,
+    /// Row `n` is skill ID `n + 1`.
+    skill_names: Vec<String>,
     item_limits: HashMap<usize, u8>,
 }
 
@@ -137,6 +141,10 @@ impl GameData {
         if demon_names.len() < 400 {
             bail!("the game names only {} characters", demon_names.len());
         }
+        let skill_names = tables::texts(&read(SKILL_NAMES)?);
+        if skill_names.len() < 400 {
+            bail!("the game names only {} skills", skill_names.len());
+        }
         let item_table = read(ITEM_TABLE)?;
         let tables = tables::tbcr(&item_table)?;
         let mut item_limits = HashMap::new();
@@ -160,6 +168,7 @@ impl GameData {
             source: paks,
             item_names,
             demon_names,
+            skill_names,
             item_limits,
         })
     }
@@ -171,6 +180,12 @@ impl GameData {
 
     pub fn demon_name(&self, id: usize) -> Option<&str> {
         self.demon_names.get(id).and_then(|s| tables::used(s))
+    }
+
+    /// A skill's name, or `None` for an ID the game doesn't use. Skill IDs start at 1.
+    pub fn skill_name(&self, id: u32) -> Option<&str> {
+        let row = (id as usize).checked_sub(1)?;
+        self.skill_names.get(row).and_then(|s| tables::used(s))
     }
 
     /// How many of an item the game lets the player hold, where its table says.
@@ -219,6 +234,8 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
             row
         })
         .collect();
+    // Skill IDs start at 1, so row 0 is skill 1.
+    let skills: Vec<String> = (1..=950).map(|i| format!("Skill {i}")).collect();
     let item_table = tables::build_tbcr(
         0x25,
         &[
@@ -232,6 +249,7 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
     let files = [
         (ITEM_NAMES, tables::build_texts(&refs(&items))),
         (DEMON_NAMES, tables::build_texts(&refs(&demons))),
+        (SKILL_NAMES, tables::build_texts(&refs(&skills))),
         (ITEM_TABLE, item_table),
     ];
     let paks = dir.join(FOLDER).join("Project/Content/Paks");
@@ -262,6 +280,8 @@ mod tests {
             assert_eq!(data.item_limit(1), Some(11));
             assert_eq!(data.item_limit(700), Some(1));
             assert_eq!(data.item_limit(300), None);
+            assert_eq!(data.skill_name(1), Some("Skill 1"));
+            assert_eq!(data.skill_name(0), None);
         }
         assert!(GameData::load(&dir.join("nowhere")).is_err());
         std::fs::remove_dir_all(&dir).unwrap();

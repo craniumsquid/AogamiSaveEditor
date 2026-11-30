@@ -143,11 +143,14 @@ fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) 
             labelled_row(ui, session, field, name, &hint, 1, actions);
         }
         ui.add_space(8.0);
+        if let Some(skills) = save.demon_skills(d.slot) {
+            super::skills::show(ui, session, skills);
+            ui.add_space(8.0);
+        }
         widgets::section_title(ui, "Read only");
         read_only(ui, "HP", &d.stats[0].to_string());
         read_only(ui, "MP", &d.stats[1].to_string());
         read_only(ui, "Experience", &widgets::grouped(d.exp));
-        read_only(ui, "Skills", &d.skills.len().to_string());
         read_only(ui, "Number in the game's tables", &format!("#{}", d.id));
     });
 }

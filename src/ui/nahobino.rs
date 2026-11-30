@@ -39,6 +39,11 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     ui.add_space(12.0);
     widgets::card(ui, |ui| {
         ui.set_width(ui.available_width());
+        super::skills::show(ui, session, save.nahobino_skills());
+    });
+    ui.add_space(12.0);
+    widgets::card(ui, |ui| {
+        ui.set_width(ui.available_width());
         widgets::section_title(ui, "Read only");
         read_only(ui, "Name", &save.text("full_name"));
         read_only(ui, "Level", &save.int("level").to_string());

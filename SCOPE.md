@@ -96,8 +96,12 @@ Each is tried in the game before its field is made editable.
    bonuses as for the Nahobino, which keeps each total equal to natural plus bonuses as the
    game expects (it resets demons' stats that aren't). HP and MP stay read only: in real saves
    a passive skill raises them past natural plus bonuses (+30% MP on one demon).
-5. **Skills**, the Nahobino's and the demons'.
-6. **Miracles.**
+5. **Skills**, the Nahobino's and the demons'. Shown by name, read only: built. A skill's
+   name is row `ID − 1` of the game's `SkillName`; all 828 skills in 21 real saves land on a
+   used name. Changing them waits for the game's `SkillData`, which says which skills are
+   unique to one demon or to the Nahobino.
+6. **Demon Compendium.** Next after skills.
+7. **Miracles.**
 
 ### Names from the game
 

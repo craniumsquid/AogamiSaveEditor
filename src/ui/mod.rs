@@ -15,6 +15,7 @@ pub mod info;
 pub mod items;
 pub mod nahobino;
 pub mod overview;
+pub mod skills;
 pub mod theme;
 pub mod toast;
 pub mod widgets;

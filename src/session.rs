@@ -196,6 +196,13 @@ impl Session {
             .max(self.original(Field::Item(id)))
     }
 
+    /// What to call a skill: its name, or its number in the game's tables.
+    pub fn skill_label(&self, id: u32) -> String {
+        self.game()
+            .and_then(|g| g.skill_name(id))
+            .map_or_else(|| format!("Skill #{id}"), str::to_owned)
+    }
+
     /// A demon's name, where the game's files have been read.
     pub fn demon_name(&self, id: u16) -> Option<&str> {
         self.game()?.demon_name(id as usize)

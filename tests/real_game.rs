@@ -19,4 +19,8 @@ fn reads_names_and_limits_from_the_game() {
     assert_eq!(data.item_limit(2), Some(30));
     assert_eq!(data.demon_name(144), Some("Bugs"));
     assert_eq!(data.demon_name(258), Some("Archangel"));
+    // Slime's skills in slot 7, as the game's menu shows them.
+    assert_eq!(data.skill_name(157), Some("Lunge"));
+    assert_eq!(data.skill_name(95), Some("Dustoma"));
+    assert_eq!(data.skill_name(1), Some("Agi"));
 }
