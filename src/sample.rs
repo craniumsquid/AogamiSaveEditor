@@ -134,13 +134,13 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
                     at + demon::EXP,
                     &(level as u64 * 1000).to_le_bytes(),
                 );
+                // Natural stats, no bonuses, so the totals are the natural values, as the
+                // game keeps them.
                 for i in 0..7 {
                     let s = level + i as u16;
-                    put(
-                        &mut plain,
-                        at + demon::CURRENT_STATS + i * 2,
-                        &s.to_le_bytes(),
-                    );
+                    for block in [demon::NATURAL_STATS, demon::CURRENT_STATS] {
+                        put(&mut plain, at + block + i * 2, &s.to_le_bytes());
+                    }
                 }
                 put(
                     &mut plain,

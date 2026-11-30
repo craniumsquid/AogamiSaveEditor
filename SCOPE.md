@@ -84,15 +84,18 @@ Each is tried in the game before its field is made editable.
 
 1. **Macca and Glory.** Built, and tried in the game, from the command-line tool and from
    the app.
-2. **Nahobino stats.** Built, untried. Strength, Vitality, Magic, Agility and Luck: a change
+2. **Nahobino stats.** Built, and tried in the game. Strength, Vitality, Magic, Agility and Luck: a change
    goes into the bonuses, as a Balm's does, so a stat can't go below its natural value. Max
    HP and MP hold something more than natural plus bonuses (see `docs/FORMAT.md`) and stay
    read only until that is found. Level and experience are better raised with the game's own
    Gospels and Grimoires.
-3. **Items.** Built, untried. Amounts of consumables and relics, up to each item's limit in
+3. **Items.** Built, and tried in the game. Amounts of consumables and relics, up to each item's limit in
    the game, and adding ones not held, by name. Essences have a second byte, their
    new/seen/used mark, and key items tie into the story, so both stay read only.
-4. **Demons**: stats (natural plus bonuses must equal current, or the game resets them).
+4. **Demon stats.** Built, untried. Strength, Vitality, Magic, Agility and Luck, through the
+   bonuses as for the Nahobino, which keeps each total equal to natural plus bonuses as the
+   game expects (it resets demons' stats that aren't). HP and MP stay read only: in real saves
+   a passive skill raises them past natural plus bonuses (+30% MP on one demon).
 5. **Skills**, the Nahobino's and the demons'.
 6. **Miracles.**
 

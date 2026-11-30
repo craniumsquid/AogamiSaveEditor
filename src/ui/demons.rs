@@ -1,51 +1,153 @@
-//! The Demons tab: the demon table, to look at.
+//! The Demons tab: the demons in stock, and the chosen one's stats to change.
 
-use super::{theme, widgets};
-use crate::session::Session;
-use eframe::egui::{self, Ui};
+use super::overview::{labelled_row, read_only};
+use super::{theme, widgets, Action};
+use crate::game::Demon;
+use crate::layout::demon;
+use crate::session::{Field, Session};
+use eframe::egui::{self, Align, Id, Layout, Rounding, Sense, Ui, Vec2};
 
-pub fn show(ui: &mut Ui, session: &Session) {
+/// Where the tab keeps which demon is chosen, by its slot in the demon table.
+const CHOSEN: &str = "demon-chosen";
+const LIST_WIDTH: f32 = 250.0;
+
+pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     let demons = session.save().demons();
     let stock = session.save().int("max_stock");
     ui.label(theme::heading("Demons", 34.0));
-    ui.label(
-        egui::RichText::new(format!(
-            "{} of {stock} in stock. Read only for now.",
-            demons.len()
-        ))
-        .color(theme::MUTED),
+    ui.add(
+        egui::Label::new(
+            egui::RichText::new(format!(
+                "{} of {stock} in stock. Each stat is its natural value plus bonuses, as for \
+                 the Nahobino: a change goes into the bonuses, so a stat can't go below its \
+                 natural value. HP and MP are raised by passive skills too, so they stay as \
+                 they are.",
+                demons.len()
+            ))
+            .color(theme::MUTED),
+        )
+        .wrap(),
     );
     ui.add_space(10.0);
+    if demons.is_empty() {
+        widgets::card(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new("No demons in stock.").color(theme::MUTED));
+        });
+        return;
+    }
+    let id = Id::new(CHOSEN);
+    let chosen: usize = ui.data(|d| d.get_temp(id)).unwrap_or(demons[0].slot);
+    let chosen = demons
+        .iter()
+        .find(|d| d.slot == chosen)
+        .unwrap_or(&demons[0]);
+
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.set_width(LIST_WIDTH);
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for d in &demons {
+                if list_row(ui, session, d, d.slot == chosen.slot).clicked() {
+                    ui.data_mut(|data| data.insert_temp(id, d.slot));
+                }
+            }
+        });
+        ui.add_space(8.0);
+        ui.vertical(|ui| detail(ui, session, chosen, actions));
+    });
+}
+
+/// Whether any of a demon's stats has been changed.
+fn changed(session: &Session, slot: usize) -> bool {
+    demon::EDITABLE_STATS.clone().any(|stat| {
+        let field = Field::DemonStat(slot, stat);
+        session.value(field) != Some(session.original(field))
+    })
+}
+
+fn list_row(ui: &mut Ui, session: &Session, d: &Demon, chosen: bool) -> egui::Response {
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(LIST_WIDTH, 52.0), Sense::click());
+    if ui.is_rect_visible(rect) {
+        let hot = response.hovered();
+        let fill = if chosen {
+            theme::BAND
+        } else if hot {
+            theme::WIDGET
+        } else {
+            theme::PANEL
+        };
+        let line = if chosen {
+            theme::ACCENT_LINE
+        } else {
+            theme::LINE
+        };
+        ui.painter()
+            .rect(rect, Rounding::same(6.0), fill, theme::stroke(1.0, line));
+        let left = rect.left() + 14.0;
+        ui.painter().text(
+            egui::pos2(left, rect.top() + 17.0),
+            egui::Align2::LEFT_CENTER,
+            session.demon_label(d.slot),
+            theme::semibold(16.0),
+            theme::TEXT,
+        );
+        ui.painter().text(
+            egui::pos2(left, rect.top() + 36.0),
+            egui::Align2::LEFT_CENTER,
+            format!("Lv {} · HP {} · MP {}", d.level, d.stats[0], d.stats[1]),
+            theme::body(13.0),
+            theme::MUTED,
+        );
+        if changed(session, d.slot) {
+            ui.painter().text(
+                egui::pos2(rect.right() - 12.0, rect.center().y),
+                egui::Align2::RIGHT_CENTER,
+                "NEW",
+                theme::bold(13.0),
+                theme::CHANGED,
+            );
+        }
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) {
+    let save = session.save();
     widgets::card(ui, |ui| {
         ui.set_width(ui.available_width());
-        egui::Grid::new("demons")
-            .num_columns(10)
-            .spacing([22.0, 10.0])
-            .striped(true)
-            .show(ui, |ui| {
-                for head in [
-                    "Demon", "Lv", "HP", "MP", "St", "Vi", "Ma", "Ag", "Lu", "Skills",
-                ] {
-                    ui.label(
-                        egui::RichText::new(head.to_uppercase())
-                            .font(theme::bold(12.5))
-                            .color(theme::ACCENT),
-                    );
-                }
-                ui.end_row();
-                for d in &demons {
-                    let name = session
-                        .demon_name(d.id)
-                        .map_or_else(|| format!("#{}", d.id), str::to_owned);
-                    ui.label(egui::RichText::new(name).font(theme::semibold(15.0)))
-                        .on_hover_text(format!("Demon #{}", d.id));
-                    ui.label(egui::RichText::new(d.level.to_string()).color(theme::FINE));
-                    for stat in d.stats {
-                        ui.label(stat.to_string());
-                    }
-                    ui.label(egui::RichText::new(d.skills.len().to_string()).color(theme::MUTED));
-                    ui.end_row();
-                }
+        ui.horizontal(|ui| {
+            ui.label(theme::heading(&session.demon_label(d.slot), 26.0));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    egui::RichText::new(format!("Lv {}", d.level))
+                        .font(theme::bold(18.0))
+                        .color(theme::FINE),
+                );
             });
+        });
+        ui.add_space(4.0);
+        widgets::section_title(ui, "Stats");
+        for stat in demon::EDITABLE_STATS {
+            let Some((natural, _, _)) = save.demon_stat(d.slot, stat) else {
+                continue;
+            };
+            let field = Field::DemonStat(d.slot, stat);
+            let bonus = session
+                .value(field)
+                .unwrap_or(natural)
+                .saturating_sub(natural);
+            // The cap is on the Max button; the panel is too narrow to repeat it.
+            let hint = format!("Natural {natural} · bonuses {bonus}");
+            let name = demon::STAT_NAMES[stat];
+            labelled_row(ui, session, field, name, &hint, 1, actions);
+        }
+        ui.add_space(8.0);
+        widgets::section_title(ui, "Read only");
+        read_only(ui, "HP", &d.stats[0].to_string());
+        read_only(ui, "MP", &d.stats[1].to_string());
+        read_only(ui, "Experience", &widgets::grouped(d.exp));
+        read_only(ui, "Skills", &d.skills.len().to_string());
+        read_only(ui, "Number in the game's tables", &format!("#{}", d.id));
     });
 }

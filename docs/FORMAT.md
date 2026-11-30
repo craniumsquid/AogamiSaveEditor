@@ -115,6 +115,9 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
 - `0x4fc` is `3` in the Hard save and `2` in the Normal ones, as published. The bytes at
   `0x28`, published as a second value that changes with difficulty, are `dce0b640` in every
   save, Hard and Normal alike; they are in the unhashed prefix and their meaning is unknown.
+- A demon's stats (record `+0x00` natural, `+0x10` bonuses, `+0x20` totals) are natural plus
+  bonuses in all 155 demons in the 21 saves, apart from one demon's MP, 30% higher in two
+  saves: a passive skill.
 - `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
 ## The game's own files
@@ -144,3 +147,5 @@ them; and no amount in 21 real saves is over its item's limit.
 | Macca, `0x3d32`: 360 to 500,000, in a slot at level 4 (Creation, Normal), written by `aogami-cli set` | Loaded with 500,000 Macca |
 | Glory, `0x3d4a`: 105 to 9,999, and Macca 9,739 to 100,000, in a slot at level 24 (Creation, Normal) | Loaded with both |
 | Macca and Glory, written by the app to slot 11 (level 33, Creation, Normal) | Loaded with both |
+| Nahobino stats, raised by the app through the bonuses (`0x99c`–`0x9a4`, with the totals) | Loaded with the new stats |
+| An item's amount changed, and an item not held added, by the app | Loaded with both |

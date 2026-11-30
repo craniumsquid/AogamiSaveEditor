@@ -9,7 +9,7 @@
 use crate::container;
 use crate::game::GameSave;
 use crate::gamedata::GameData;
-use crate::layout::{self, items, stats, FieldDef};
+use crate::layout::{self, demon, items, stats, FieldDef};
 use crate::slots::Summary;
 use crate::write;
 use anyhow::{bail, Context, Result};
@@ -32,13 +32,15 @@ pub enum Field {
     Value(&'static str),
     /// How many of an item, by its ID.
     Item(usize),
+    /// A demon's stat total: its slot in the demon table, and the stat (2 Strength to 6 Luck).
+    DemonStat(usize, usize),
 }
 
 impl Field {
     pub fn def(self) -> Option<&'static FieldDef> {
         match self {
             Field::Value(key) => layout::field_named(key),
-            Field::Item(_) => None,
+            Field::Item(_) | Field::DemonStat(..) => None,
         }
     }
 
@@ -46,6 +48,9 @@ impl Field {
         match self {
             Field::Value(key) => layout::field_named(key).map_or(key, |f| f.label).to_owned(),
             Field::Item(id) => format!("Item #{id}"),
+            Field::DemonStat(slot, stat) => {
+                format!("Demon slot {slot}: {}", demon::STAT_NAMES[stat])
+            }
         }
     }
 
@@ -53,7 +58,9 @@ impl Field {
     pub fn tried(self) -> bool {
         match self {
             Field::Value(key) => layout::tried(key),
-            Field::Item(_) => false,
+            // Amounts changed, and items added from none, both loaded in the game.
+            Field::Item(_) => true,
+            Field::DemonStat(..) => false,
         }
     }
 
@@ -120,11 +127,19 @@ impl Session {
             .into_iter()
             .map(|f| match f {
                 Field::Value(key) => (f, save.int(key)),
-                Field::Item(_) => unreachable!(),
+                // `value_fields` only gives single values.
+                Field::Item(_) | Field::DemonStat(..) => unreachable!(),
             })
             .collect();
         for id in (0..items::COUNT).filter(|&id| items::kind(id).editable()) {
             values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
+        }
+        for d in save.demons() {
+            for stat in demon::EDITABLE_STATS {
+                if let Some((_, _, total)) = save.demon_stat(d.slot, stat) {
+                    values.insert(Field::DemonStat(d.slot, stat), total);
+                }
+            }
         }
         Ok(Session {
             slot: slot.to_owned(),
@@ -153,8 +168,23 @@ impl Session {
             (Field::Item(id), Some(game)) => game
                 .item_name(id)
                 .map_or_else(|| field.label(), str::to_owned),
+            (Field::DemonStat(slot, stat), _) => {
+                format!("{}: {}", self.demon_label(slot), demon::STAT_NAMES[stat])
+            }
             _ => field.label(),
         }
+    }
+
+    /// What to call the demon in a slot: its name, or its number in the game's tables.
+    pub fn demon_label(&self, slot: usize) -> String {
+        let id = self
+            .save
+            .demons()
+            .into_iter()
+            .find(|d| d.slot == slot)
+            .map_or(0, |d| d.id);
+        self.demon_name(id)
+            .map_or_else(|| format!("Demon #{id}"), str::to_owned)
     }
 
     /// The most of an item the game lets the player hold: from its own table where known,
@@ -197,6 +227,10 @@ impl Session {
         match field {
             Field::Value(key) => self.save.int(key),
             Field::Item(id) => self.save.item(id).unwrap_or(0) as u64,
+            Field::DemonStat(slot, stat) => self
+                .save
+                .demon_stat(slot, stat)
+                .map_or(0, |(_, _, total)| total),
         }
     }
 
@@ -211,6 +245,10 @@ impl Session {
                 0..=MAX_AMOUNT.min(max)
             }
             Field::Item(id) => 0..=self.item_limit(id),
+            Field::DemonStat(slot, stat) => {
+                let natural = self.save.demon_stat(slot, stat).map_or(0, |(n, _, _)| n);
+                natural..=stats::MAX
+            }
         }
     }
 
@@ -325,6 +363,7 @@ impl Session {
                     save.set(def, change.after)?;
                 }
                 Field::Item(id) => save.set_item(id, change.after.min(255) as u8)?,
+                Field::DemonStat(slot, stat) => save.set_demon_stat(slot, stat, change.after)?,
             }
         }
         Ok(save)

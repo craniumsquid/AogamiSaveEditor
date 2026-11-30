@@ -82,6 +82,7 @@ impl Tab {
     pub fn of(field: Field) -> Tab {
         match field {
             Field::Item(_) => Tab::Items,
+            Field::DemonStat(..) => Tab::Demons,
             f if f.is_stat() => Tab::Nahobino,
             _ => Tab::Overview,
         }
@@ -539,7 +540,7 @@ impl EditorApp {
                                         Tab::Nahobino => nahobino::show(ui, session, actions),
                                         Tab::Demons => {
                                             game::notice(ui, &self.game, actions);
-                                            demons::show(ui, session)
+                                            demons::show(ui, session, actions)
                                         }
                                         Tab::Items => {
                                             game::notice(ui, &self.game, actions);

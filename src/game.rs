@@ -222,6 +222,45 @@ impl GameSave {
         self.uint(f.offset - layout::stats::BONUS_BACK, 2)
     }
 
+    fn demon_at(&self, slot: usize) -> Result<usize> {
+        if slot >= demon::COUNT {
+            bail!("there are {} demon slots; {slot} isn't one", demon::COUNT);
+        }
+        let at = demon::TABLE + slot * demon::SIZE;
+        if self.uint(at + demon::ID, 2) as u16 == demon::EMPTY_ID {
+            bail!("demon slot {slot} is empty");
+        }
+        Ok(at)
+    }
+
+    /// A demon's stat (0 HP to 6 Luck) as (natural, bonuses, total).
+    pub fn demon_stat(&self, slot: usize, stat: usize) -> Option<(u64, u64, u64)> {
+        let at = self.demon_at(slot).ok()? + stat * 2;
+        (stat < 7).then(|| {
+            (
+                self.uint(at + demon::NATURAL_STATS, 2),
+                self.uint(at + demon::BONUS_STATS, 2),
+                self.uint(at + demon::CURRENT_STATS, 2),
+            )
+        })
+    }
+
+    /// Sets a demon's stat total, the bonuses taking the difference from its natural value,
+    /// so the total stays natural plus bonuses as the game expects.
+    pub fn set_demon_stat(&mut self, slot: usize, stat: usize, total: u64) -> Result<()> {
+        if !demon::EDITABLE_STATS.contains(&stat) {
+            bail!("a demon's HP and MP aren't changed: passive skills raise them");
+        }
+        let at = self.demon_at(slot)? + stat * 2;
+        let natural = self.uint(at + demon::NATURAL_STATS, 2);
+        if total < natural || total > u16::MAX as u64 {
+            bail!("a stat can't be less than its natural {natural}");
+        }
+        self.put_uint(at + demon::BONUS_STATS, 2, total - natural);
+        self.put_uint(at + demon::CURRENT_STATS, 2, total);
+        Ok(())
+    }
+
     /// How many of an item the save holds.
     pub fn item(&self, id: usize) -> Option<u8> {
         (id < items::COUNT).then(|| self.plain[items::TABLE + id])

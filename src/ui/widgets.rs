@@ -173,6 +173,10 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32, fill: Color32) -> Response
 
 /// The mark on a value that hasn't been loaded in the game after being changed.
 pub fn untried(ui: &mut Ui) -> Response {
+    untried_badge(ui)
+}
+
+fn untried_badge(ui: &mut Ui) -> Response {
     badge(ui, "UNTRIED", theme::LAVENDER, theme::SUNKEN).on_hover_text(
         "Not yet loaded in the game after being changed. Load the slot to check; its backup \
          is kept.",
@@ -288,12 +292,23 @@ pub fn stepper(
     result
 }
 
-/// Width kept clear on the right of a [`row`] for its control: the widest stepper and its
-/// revert button.
-const CONTROL_ROOM: f32 = 216.0;
+/// Width kept clear on the right of a [`row`] for its control: the widest stepper, its Max
+/// button and its revert button.
+const CONTROL_ROOM: f32 = 300.0;
 
 /// A line with a label on the left and whatever `right` adds on the right.
 pub fn row(ui: &mut Ui, label: &str, hint: Option<&str>, right: impl FnOnce(&mut Ui)) {
+    marked_row(ui, label, hint, false, right);
+}
+
+/// A [`row`] whose label carries the UNTRIED mark when `untried` is set.
+pub fn marked_row(
+    ui: &mut Ui,
+    label: &str,
+    hint: Option<&str>,
+    untried: bool,
+    right: impl FnOnce(&mut Ui),
+) {
     ui.horizontal(|ui| {
         ui.set_min_height(36.0);
         // The words wrap in what the control on the right leaves them.
@@ -304,7 +319,12 @@ pub fn row(ui: &mut Ui, label: &str, hint: Option<&str>, right: impl FnOnce(&mut
             if hint.is_none() {
                 ui.add_space(8.0);
             }
-            ui.label(egui::RichText::new(label).font(theme::medium(15.0)));
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(label).font(theme::medium(15.0)));
+                if untried {
+                    untried_badge(ui);
+                }
+            });
             if let Some(hint) = hint {
                 ui.label(
                     egui::RichText::new(hint)

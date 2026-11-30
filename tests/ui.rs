@@ -211,7 +211,8 @@ fn raises_a_stat_through_its_bonuses() {
     ui.click("Nahobino");
     assert_eq!(ui.app.tab(), Tab::Nahobino);
     assert!(ui.sees("Natural 20 · bonuses 0 · up to 999"));
-    assert!(ui.sees("UNTRIED"));
+    // Tried in the game, so not marked.
+    assert!(!ui.sees("UNTRIED"));
     // Strength is the first stat: up five.
     for _ in 0..5 {
         ui.click_nth("+", 0);
@@ -224,7 +225,7 @@ fn raises_a_stat_through_its_bonuses() {
     ui.set_scale(2.0);
     ui.snapshot("09-nahobino");
     ui.click("Write to Slot 07…");
-    assert!(ui.sees("haven't been loaded in the game yet"));
+    assert!(!ui.sees("haven't been loaded in the game yet"));
     ui.click("Write to Slot 07");
     let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
     assert_eq!(save.int("st"), 25);
@@ -328,5 +329,39 @@ fn asks_for_the_games_folder_when_it_isnt_found() {
     ui.click("Choose the game's folder…");
     assert!(!ui.sees("the game wasn't found"));
     assert!(ui.sees("Item 1"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn raises_a_demons_stat_through_its_bonuses() {
+    let (dir, mut ui) = app_with_game("demon-stats");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Demons");
+    // The first demon, Demon 115 at level 22, is chosen; its Strength is 24, all natural.
+    assert!(ui.sees("Demon 115"));
+    assert!(ui.sees("Natural 24 · bonuses 0"));
+    assert!(ui.sees("UNTRIED"));
+    for _ in 0..6 {
+        ui.click_nth("+", 0);
+    }
+    assert_eq!(
+        ui.app.session().unwrap().value(Field::DemonStat(0, 2)),
+        Some(30)
+    );
+    // Choosing another demon shows its own stats; the first is marked as changed.
+    ui.click("Demon 201");
+    assert!(ui.sees("Natural 21 · bonuses 0"));
+    assert!(ui.sees("NEW"));
+    assert!(ui.sees("Demon 115: Strength"));
+    ui.set_scale(2.0);
+    ui.snapshot("13-demons");
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.demon_stat(0, 2), Some((24, 6, 30)));
+    // Nothing else moved: its Vitality, and the second demon's Strength.
+    assert_eq!(save.demon_stat(0, 3), Some((25, 0, 25)));
+    assert_eq!(save.demon_stat(1, 2), Some((21, 0, 21)));
     std::fs::remove_dir_all(&dir).unwrap();
 }

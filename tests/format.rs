@@ -246,3 +246,16 @@ fn a_stat_changes_through_its_bonuses() {
     // Max HP isn't natural plus bonuses in real saves, so it is left alone.
     assert!(save.set(field_named("hp_max").unwrap(), 500).is_err());
 }
+
+#[test]
+fn a_demons_stat_changes_through_its_bonuses() {
+    let mut save = GameSave::from_file_bytes(&sample::game_save(&Spec::default())).unwrap();
+    // The sample's first demon is at level 22, its Strength 24, all natural.
+    assert_eq!(save.demon_stat(0, 2), Some((24, 0, 24)));
+    save.set_demon_stat(0, 2, 40).unwrap();
+    assert_eq!(save.demon_stat(0, 2), Some((24, 16, 40)));
+    assert!(save.set_demon_stat(0, 2, 23).is_err());
+    // HP and MP aren't changed, nor an empty slot.
+    assert!(save.set_demon_stat(0, 0, 500).is_err());
+    assert!(save.set_demon_stat(10, 2, 50).is_err());
+}

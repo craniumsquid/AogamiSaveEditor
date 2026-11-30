@@ -14,13 +14,27 @@ pub fn field_row(
     step: u64,
     actions: &mut Vec<Action>,
 ) {
+    let label = session.label(field);
+    labelled_row(ui, session, field, &label, hint, step, actions);
+}
+
+/// [`field_row`] under a label of its own.
+pub fn labelled_row(
+    ui: &mut Ui,
+    session: &Session,
+    field: Field,
+    label: &str,
+    hint: &str,
+    step: u64,
+    actions: &mut Vec<Action>,
+) {
     let Some(value) = session.value(field) else {
         return;
     };
     let range = session.range(field);
     let original = session.original(field);
     let changed = value != original;
-    widgets::row(ui, &session.label(field), Some(hint), |ui| {
+    widgets::marked_row(ui, label, Some(hint), !field.tried(), |ui| {
         if changed {
             let tip = format!("Put back {}", widgets::grouped(original));
             if widgets::icon_button(ui, "⟲", &tip).clicked() {
@@ -42,9 +56,6 @@ pub fn field_row(
                 actions.push(Action::Set(field, *range.end()));
             }
         });
-        if !field.tried() {
-            widgets::untried(ui);
-        }
     });
 }
 

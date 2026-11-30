@@ -196,7 +196,8 @@ pub fn field_named(key: &str) -> Option<&'static FieldDef> {
 /// The fields a change to which has loaded in the game with the new value. `docs/FORMAT.md`
 /// lists each try. The app will offer only these; the command-line tool can change any
 /// editable field, to try it, and says when one hasn't been tried.
-pub const TRIED: &[&str] = &["macca", "glory"];
+/// The five stats share one mechanism (the bonuses take the difference), tried together.
+pub const TRIED: &[&str] = &["macca", "glory", "st", "vi", "ma", "ag", "lu"];
 
 pub fn tried(key: &str) -> bool {
     TRIED.contains(&key)
@@ -233,7 +234,17 @@ pub mod demon {
     pub const LEVEL: usize = 0x70;
     pub const EXP: usize = 0x68;
     pub const ID: usize = 0x72;
+    /// Three blocks of 8 u16 (HP, MP, Strength, Vitality, Magic, Agility, Luck, unused): the
+    /// natural stats, the bonuses, and the totals. In real saves the total is always natural
+    /// plus bonuses, apart from HP and MP raised by passive skills.
+    pub const NATURAL_STATS: usize = 0x00;
+    pub const BONUS_STATS: usize = 0x10;
     pub const CURRENT_STATS: usize = 0x20;
+    pub const STAT_NAMES: [&str; 7] = [
+        "HP", "MP", "Strength", "Vitality", "Magic", "Agility", "Luck",
+    ];
+    /// The stats the editor changes: not HP and MP, which passive skills raise.
+    pub const EDITABLE_STATS: std::ops::RangeInclusive<usize> = 2..=6;
     pub const SKILLS: usize = 0x78;
     pub const SKILL_COUNT: usize = 8;
 }
