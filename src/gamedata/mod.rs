@@ -10,6 +10,8 @@
 //! | `L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName` | A name per demon ID |
 //! | `L10N/en/Blueprints/Gamedata/BinTable/Battle/Skill/SkillName` | A name per skill: row `n` is skill ID `n + 1` |
 //! | `Blueprints/Gamedata/BinTable/Battle/Skill/SkillData` | Each skill's details. Action skills in tables 0 (IDs 1–400) and 6 (801–950), 196-byte rows; passive skills in table 1 (401–800), 108-byte rows. ID at `+0x20`; who may have it, an i32, at `+0x38` (action) or `+0x2c` (passive): see [`SkillOwner`] |
+//! | `Blueprints/Gamedata/BinTable/GodParameter/Table/GodParameterDataTable` | A 20-byte row per miracle: ID (u16) at `+0`, order (u16) `+2`, prerequisite miracle (u16) `+4`, category `+6`, Nahobino level needed `+7`, Glory cost (u16) `+12`, whether it can be switched off `+14` |
+//! | `L10N/en/.../GodParameter/Message/GodParameterName`, `GodParameterHelpMessage` | A name and a description per miracle ID |
 //! | `Blueprints/Gamedata/BinTable/Item/ItemTable` | Item limits: consumables in table 0 (ID at `+0x10`, limit at `+0x3a`), key items in table 3 (ID at `+0`, limit at `+5`) |
 
 pub mod pak;
@@ -26,6 +28,30 @@ const DEMON_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Common/Character
 const ITEM_TABLE: &str = "Blueprints/Gamedata/BinTable/Item/ItemTable.uexp";
 const SKILL_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Battle/Skill/SkillName.uexp";
 const SKILL_DATA: &str = "Blueprints/Gamedata/BinTable/Battle/Skill/SkillData.uexp";
+const MIRACLE_DATA: &str =
+    "Blueprints/Gamedata/BinTable/GodParameter/Table/GodParameterDataTable.uexp";
+const MIRACLE_NAMES: &str =
+    "L10N/en/Blueprints/Gamedata/BinTable/GodParameter/Message/GodParameterName.uexp";
+const MIRACLE_HELP: &str =
+    "L10N/en/Blueprints/Gamedata/BinTable/GodParameter/Message/GodParameterHelpMessage.uexp";
+
+/// A miracle, as the game's tables have it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Miracle {
+    pub id: u16,
+    pub name: String,
+    pub description: String,
+    /// Where the game lists it.
+    pub order: u16,
+    /// The miracle that has to be learned first, if any.
+    pub prerequisite: Option<u16>,
+    pub category: u8,
+    /// The Nahobino's level needed.
+    pub level: u8,
+    pub cost: u16,
+    /// Whether the game lets it be switched off once learned.
+    pub toggleable: bool,
+}
 
 /// Who may have a skill, as the game's skill table says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +105,8 @@ pub struct GameData {
     /// Row `n` is skill ID `n + 1`.
     skill_names: Vec<String>,
     skill_owners: HashMap<u32, SkillOwner>,
+    /// The miracles the game uses, in the game's order.
+    miracles: Vec<Miracle>,
     item_limits: HashMap<usize, u8>,
 }
 
@@ -205,6 +233,36 @@ impl GameData {
                 skill_owners.insert(id, SkillOwner::from_table(owner));
             }
         }
+        let miracle_names = tables::texts(&read(MIRACLE_NAMES)?);
+        let miracle_help = tables::texts(&read(MIRACLE_HELP)?);
+        let miracle_data = read(MIRACLE_DATA)?;
+        let miracle_tables = tables::tbcr(&miracle_data)?;
+        let Some(rows) = miracle_tables.first() else {
+            bail!("the miracle table has no tables");
+        };
+        let mut miracles = Vec::new();
+        for row in &rows.rows {
+            if row.len() < 15 {
+                bail!("the miracle table's rows are too short");
+            }
+            let u16_at = |at: usize| u16::from_le_bytes([row[at], row[at + 1]]);
+            let id = u16_at(0);
+            let Some(name) = miracle_names.get(id as usize).and_then(|s| tables::used(s)) else {
+                continue;
+            };
+            miracles.push(Miracle {
+                id,
+                name: name.to_owned(),
+                description: miracle_help.get(id as usize).cloned().unwrap_or_default(),
+                order: u16_at(2),
+                prerequisite: Some(u16_at(4)).filter(|&p| p != 0),
+                category: row[6],
+                level: row[7],
+                cost: u16_at(12),
+                toggleable: row[14] != 0,
+            });
+        }
+        miracles.sort_by_key(|m| (m.order, m.id));
         let item_table = read(ITEM_TABLE)?;
         let tables = tables::tbcr(&item_table)?;
         let mut item_limits = HashMap::new();
@@ -230,6 +288,7 @@ impl GameData {
             demon_names,
             skill_names,
             skill_owners,
+            miracles,
             item_limits,
         })
     }
@@ -247,6 +306,15 @@ impl GameData {
     pub fn skill_name(&self, id: u32) -> Option<&str> {
         let row = (id as usize).checked_sub(1)?;
         self.skill_names.get(row).and_then(|s| tables::used(s))
+    }
+
+    /// The miracles the game uses, in its order.
+    pub fn miracles(&self) -> &[Miracle] {
+        &self.miracles
+    }
+
+    pub fn miracle(&self, id: u16) -> Option<&Miracle> {
+        self.miracles.iter().find(|m| m.id == id)
     }
 
     /// Who may have a skill, where the game's table says.
@@ -338,6 +406,32 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
     skill_tables[1] = (108, skill_rows(401..=800, 108, 0x2c));
     skill_tables[6] = (196, skill_rows(801..=950, 196, 0x38));
     let skill_data = tables::build_tbcr(0x25, &skill_tables);
+    // Miracles 1 to 20, each needing the one before it except 1 and 11; 0 is unused.
+    let miracle_rows: Vec<Vec<u8>> = (0..=20u16)
+        .map(|id| {
+            let mut row = vec![0u8; 20];
+            row[..2].copy_from_slice(&id.to_le_bytes());
+            row[2..4].copy_from_slice(&id.to_le_bytes());
+            let pre = if id == 1 || id == 11 {
+                0
+            } else {
+                id.saturating_sub(1)
+            };
+            row[4..6].copy_from_slice(&pre.to_le_bytes());
+            row[6] = 1 + (id % 4) as u8;
+            row[7] = id as u8;
+            row[12..14].copy_from_slice(&(id * 10).to_le_bytes());
+            row
+        })
+        .collect();
+    let miracle_data = tables::build_tbcr(0x25, &[(20, miracle_rows)]);
+    let miracle_names: Vec<String> = (0..=20)
+        .map(|i| match i {
+            0 => "NOT USED:GP_NAME_000".to_owned(),
+            _ => format!("Miracle {i}"),
+        })
+        .collect();
+    let miracle_help: Vec<String> = (0..=20).map(|i| format!("Does thing {i}.")).collect();
     let item_table = tables::build_tbcr(
         0x25,
         &[
@@ -353,6 +447,9 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
         (DEMON_NAMES, tables::build_texts(&refs(&demons))),
         (SKILL_NAMES, tables::build_texts(&refs(&skills))),
         (SKILL_DATA, skill_data),
+        (MIRACLE_DATA, miracle_data),
+        (MIRACLE_NAMES, tables::build_texts(&refs(&miracle_names))),
+        (MIRACLE_HELP, tables::build_texts(&refs(&miracle_help))),
         (ITEM_TABLE, item_table),
     ];
     let paks = dir.join(FOLDER).join("Project/Content/Paks");
@@ -391,6 +488,13 @@ mod tests {
             let demon: Vec<u32> = data.skills_for(Some(115)).iter().map(|s| s.0).collect();
             assert!(!demon.contains(&3) && demon.contains(&4) && !demon.contains(&5));
             assert!(!data.skills_for(Some(7)).iter().any(|s| s.0 == 4));
+            assert_eq!(data.miracles().len(), 20);
+            let m = data.miracle(3).unwrap();
+            assert_eq!(
+                (m.prerequisite, m.cost, m.name.as_str()),
+                (Some(2), 30, "Miracle 3")
+            );
+            assert_eq!(data.miracle(11).unwrap().prerequisite, None);
         }
         assert!(GameData::load(&dir.join("nowhere")).is_err());
         std::fs::remove_dir_all(&dir).unwrap();

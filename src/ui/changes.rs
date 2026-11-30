@@ -31,11 +31,17 @@ pub fn entries(session: &Session) -> Vec<Entry> {
             }
             field => {
                 let before = session.value_text(field, change.before);
+                // A miracle goes back through its prerequisites, so none is left learned
+                // without what it needs.
+                let revert = match field {
+                    Field::Miracle(id) => Action::SetMiracle(id, change.before as u8),
+                    _ => Action::Revert(field),
+                };
                 out.push(Entry {
                     label: session.label(field),
                     after: session.value_text(field, change.after),
                     tried: field.tried(),
-                    revert: Action::Revert(field),
+                    revert,
                     revert_tip: format!("Put back {before}"),
                     before,
                 })

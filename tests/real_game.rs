@@ -29,4 +29,11 @@ fn reads_names_and_limits_from_the_game() {
     assert_eq!(data.skill_owner(436), Some(SkillOwner::Demon(38))); // Amanozako's
     assert_eq!(data.skill_owner(477), Some(SkillOwner::Demons)); // Inspiring Leader
     assert_eq!(data.skill_owner(156), Some(SkillOwner::Enemies)); // Escape
+                                                                  // Miracles: 135 used, with Divine Garrison II needing I.
+    assert_eq!(data.miracles().len(), 135);
+    let garrison = data.miracle(56).unwrap();
+    assert_eq!(garrison.name, "Divine Garrison II");
+    assert_eq!(garrison.prerequisite, Some(55));
+    assert_eq!(garrison.cost, 20);
+    assert_eq!(garrison.description, "Increases demon stock by 1.");
 }

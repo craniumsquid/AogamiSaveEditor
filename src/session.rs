@@ -40,6 +40,20 @@ pub enum Field {
     CompendiumStat(u16, usize),
     /// An essence, by its item ID: its status (high byte) and amount (low byte).
     Essence(usize),
+    /// A miracle's state byte, by its ID.
+    Miracle(u16),
+}
+
+/// What a miracle's state means, in words.
+pub fn miracle_state(state: u8) -> &'static str {
+    use crate::layout::miracles::{BOUGHT, ENABLED, SEEN};
+    match state {
+        0 => "Not available",
+        s if s & BOUGHT != 0 && s & ENABLED != 0 => "Learned",
+        s if s & BOUGHT != 0 => "Learned, switched off",
+        s if s & SEEN != 0 => "Available",
+        _ => "Unknown",
+    }
 }
 
 /// An essence's (amount, status) as a field's value.
@@ -94,6 +108,7 @@ impl Field {
                 format!("Compendium #{id}: {}", demon::STAT_NAMES[stat])
             }
             Field::Essence(id) => format!("Essence #{id}"),
+            Field::Miracle(id) => format!("Miracle #{id}"),
         }
     }
 
@@ -112,6 +127,7 @@ impl Field {
             Field::CompendiumStat(..) => true,
             // Added, taken out and put back: all loaded in the game.
             Field::Essence(_) => true,
+            Field::Miracle(_) => false,
         }
     }
 
@@ -185,6 +201,11 @@ impl Session {
         for id in (0..items::COUNT).filter(|&id| items::kind(id).editable()) {
             values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
         }
+        for id in 0..layout::miracles::COUNT as u16 {
+            if let Some(state) = save.miracle(id) {
+                values.insert(Field::Miracle(id), state as u64);
+            }
+        }
         for id in (0..items::COUNT).filter(|&id| items::kind(id) == items::Kind::Essence) {
             if let Some((amount, status)) = save.essence(id) {
                 values.insert(Field::Essence(id), essence_value(amount, status));
@@ -250,6 +271,9 @@ impl Session {
             (Field::Item(id) | Field::Essence(id), Some(game)) => game
                 .item_name(id)
                 .map_or_else(|| field.label(), str::to_owned),
+            (Field::Miracle(id), Some(game)) => game
+                .miracle(id)
+                .map_or_else(|| field.label(), |m| m.name.clone()),
             (Field::DemonStat(slot, stat), _) => {
                 format!("{}: {}", self.demon_label(slot), demon::STAT_NAMES[stat])
             }
@@ -292,6 +316,7 @@ impl Session {
                 let (amount, status) = essence_parts(value);
                 essence_state(amount, status).to_owned()
             }
+            Field::Miracle(_) => miracle_state(value as u8).to_owned(),
             Field::Skill(..) => match skill_parts(value).1 {
                 0 => "none".to_owned(),
                 id => self.skill_label(id),
@@ -445,6 +470,54 @@ impl Session {
         }
     }
 
+    /// A miracle's state as it is now.
+    pub fn miracle(&self, id: u16) -> u8 {
+        self.value(Field::Miracle(id)).unwrap_or(0) as u8
+    }
+
+    /// Sets a miracle to not available (0), available (`SEEN`) or learned (`LEARNED`),
+    /// keeping prerequisites whole as the game does: learning one learns what it needs first,
+    /// and unlearning one makes what needs it available instead of learned. One step of undo.
+    pub fn set_miracle(&mut self, id: u16, state: u8, time: f64) {
+        use crate::layout::miracles::{BOUGHT, LEARNED, SEEN};
+        let Some(game) = self.game.clone() else {
+            return;
+        };
+        let mut targets: Vec<(u16, u8)> = vec![(id, state)];
+        if state & BOUGHT != 0 {
+            // Each prerequisite, back to the first.
+            let mut at = game.miracle(id).and_then(|m| m.prerequisite);
+            while let Some(pre) = at {
+                if self.miracle(pre) & BOUGHT == 0 {
+                    targets.push((pre, LEARNED));
+                }
+                at = game.miracle(pre).and_then(|m| m.prerequisite);
+            }
+        } else {
+            // Everything learned that needs this, directly or not.
+            let mut dropped = vec![id];
+            while let Some(gone) = dropped.pop() {
+                for m in game.miracles() {
+                    if m.prerequisite == Some(gone) && self.miracle(m.id) & BOUGHT != 0 {
+                        targets.push((m.id, SEEN));
+                        dropped.push(m.id);
+                    }
+                }
+            }
+        }
+        let edits = targets
+            .into_iter()
+            .map(|(m, after)| {
+                let field = Field::Miracle(m);
+                (field, self.value(field).unwrap_or(0), after as u64)
+            })
+            .collect();
+        self.record(edits, time);
+        if let Some(step) = self.undo.last_mut() {
+            step.at = f64::NEG_INFINITY;
+        }
+    }
+
     /// What to call a skill: its name, or its number in the game's tables.
     pub fn skill_label(&self, id: u32) -> String {
         self.game()
@@ -500,6 +573,7 @@ impl Session {
                 .save
                 .essence(id)
                 .map_or(0, |(amount, status)| essence_value(amount, status)),
+            Field::Miracle(id) => self.save.miracle(id).unwrap_or(0) as u64,
         }
     }
 
@@ -518,7 +592,7 @@ impl Session {
                 let natural = self.save.demon_stat(slot, stat).map_or(0, |(n, _, _)| n);
                 natural..=stats::MAX
             }
-            Field::Skill(..) | Field::Essence(_) => 0..=u64::MAX,
+            Field::Skill(..) | Field::Essence(_) | Field::Miracle(_) => 0..=u64::MAX,
             Field::CompendiumStat(id, stat) => {
                 let natural = self.save.compendium_stat(id, stat).map_or(0, |(n, _)| n);
                 natural..=stats::MAX
@@ -649,6 +723,7 @@ impl Session {
                     let (amount, status) = essence_parts(change.after);
                     save.set_essence(id, amount, status)?
                 }
+                Field::Miracle(id) => save.set_miracle(id, change.after as u8)?,
             }
         }
         Ok(save)

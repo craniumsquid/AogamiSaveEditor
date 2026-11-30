@@ -525,3 +525,43 @@ fn adds_takes_out_and_puts_back_essences() {
     assert_eq!(save.essence(303), Some((0, 0)));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn learns_miracles_with_their_prerequisites() {
+    let (dir, mut ui) = app_with_game("miracles");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Miracles");
+    assert!(ui.sees("1 of 20 learned"));
+    ui.click_at(ui.find("Find a miracle").center());
+    ui.type_text("miracle 3");
+    // The filter buttons come first, then each row's; the first row is Miracle 3.
+    ui.click_nth("Learned", 1);
+    let state = |ui: &Harness, id| ui.app.session().unwrap().miracle(id);
+    // Learning 3 learns 2, which it needs; 1 was learned already.
+    assert_eq!((state(&ui, 1), state(&ui, 2), state(&ui, 3)), (7, 7, 7));
+    ui.set_scale(2.0);
+    ui.snapshot("19-miracles");
+    // Making 2 not available makes 3, which needs it, available instead of learned.
+    ui.click_at(ui.find("miracle 3").center());
+    ui.press(Key::A, Modifiers::COMMAND);
+    ui.type_text("miracle 2");
+    ui.click_nth("Not available", 1);
+    assert_eq!((state(&ui, 2), state(&ui, 3)), (0, 2));
+    // Undo puts both back in one step.
+    ui.press(Key::Z, Modifiers::COMMAND);
+    assert_eq!((state(&ui, 2), state(&ui, 3)), (7, 7));
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(
+        (
+            save.miracle(1),
+            save.miracle(2),
+            save.miracle(3),
+            save.miracle(4)
+        ),
+        (Some(7), Some(7), Some(7), Some(0))
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

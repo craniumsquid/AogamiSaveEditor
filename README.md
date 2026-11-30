@@ -20,6 +20,8 @@ Steam Deck.
 - **The Demon Compendium**: each registered demon's stats and skills, as a demon summoned
   from it will have them.
 - **Essences**: add ones never found, take ones held out, and put used ones back.
+- **Miracles**: not available, available, or learned, with prerequisites kept whole. Not
+  yet tried in the game, so marked UNTRIED.
 
 Each of these has been changed in a save that then loaded in the game with the new value.
 Anything added later is marked **UNTRIED** until it has been. The app also shows the demons, the canon, difficulty and play time, and the save file's details.

@@ -273,6 +273,17 @@ pub mod compendium {
     pub const INNATE: usize = 0xc2;
 }
 
+/// Miracles: a byte per miracle ID. In real saves only 0 (not available), `SEEN` (available
+/// to buy) and `LEARNED` occur, and a miracle is learned only with its prerequisite learned.
+pub mod miracles {
+    pub const TABLE: usize = 0x3d4e;
+    pub const COUNT: usize = 146;
+    pub const BOUGHT: u8 = 0x01;
+    pub const SEEN: u8 = 0x02;
+    pub const ENABLED: u8 = 0x04;
+    pub const LEARNED: u8 = BOUGHT | SEEN | ENABLED;
+}
+
 /// After the demon table: which demons are in the party menu and summoned.
 pub const PARTY_ORDER: usize = 0x3d10;
 pub const SUMMONED: usize = 0x3d2e;

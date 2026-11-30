@@ -71,6 +71,7 @@ in each save before it reads anything by offset.
 | `0x3d31` | Demon stock | verified |
 | `0x3d32` | Macca, u32 | verified |
 | `0x3d4a` | Glory, u32 | verified |
+| `0x3d4e` | Miracles: a byte per miracle ID (146): 0 not available, `0x02` available, `0x07` learned (bought, seen, enabled) | checked here |
 | `0x4c72..0x4ff2` | Item amounts, a byte per item ID | verified |
 | `0x4ff2..0x5372` | A byte per item ID; for essences, new (`0x02`), seen (`0x04`) and used (`0x10`) bits | checked here for essences |
 | `0x18272` | Demon Compendium: an entry of 224 bytes per demon ID (0 to 394), all zero until registered. See below | checked here |
@@ -127,6 +128,11 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   essence slots: (0, `0x00`) never found, (1, `0x02`) held and new, (1, `0x06`) held, and
   (0, `0x16`) used. No essence is seen but not held without having been used. Unused IDs
   are all zero.
+- Miracles: in 21 saves only 0, `0x02` and `0x07` occur, on the 89 IDs ever set, all named;
+  777 learned, every one with its prerequisite (from the game's `GodParameterDataTable`)
+  learned too. Demon stock (`0x3d31`) follows the Divine Garrison miracles learned (6, then
+  +1, +1, +2, +2, +2, +2, +2, +3, +3 by their descriptions) up to VI; slot 6 has VII learned
+  and stock 16.
 - A Compendium entry, for the demon ID it is indexed by: natural stats (8 × u16) at `+0x00`,
   bonuses at `+0x10` (no totals: a summoned demon has natural plus bonuses), skill IDs (8 ×
   u16, no learn type) at `+0x40`, experience (u32) at `+0x50`, level (u16) at `+0x54`,

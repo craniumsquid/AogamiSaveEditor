@@ -427,6 +427,21 @@ impl GameSave {
         Ok(())
     }
 
+    /// A miracle's state byte: see [`layout::miracles`].
+    pub fn miracle(&self, id: u16) -> Option<u8> {
+        let id = id as usize;
+        (id < layout::miracles::COUNT).then(|| self.plain[layout::miracles::TABLE + id])
+    }
+
+    pub fn set_miracle(&mut self, id: u16, state: u8) -> Result<()> {
+        let id = id as usize;
+        if id >= layout::miracles::COUNT {
+            bail!("there are {} miracle IDs", layout::miracles::COUNT);
+        }
+        self.plain[layout::miracles::TABLE + id] = state;
+        Ok(())
+    }
+
     /// How many of an item the save holds.
     pub fn item(&self, id: usize) -> Option<u8> {
         (id < items::COUNT).then(|| self.plain[items::TABLE + id])

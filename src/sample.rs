@@ -191,6 +191,9 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
     for &(id, n) in &spec.items {
         plain[items::TABLE + id] = n;
     }
+    // Miracles: 1 learned, 2 available to buy, the rest not available.
+    plain[layout::miracles::TABLE + 1] = layout::miracles::LEARNED;
+    plain[layout::miracles::TABLE + 2] = layout::miracles::SEEN;
     // Essences: #300 held and seen, #301 used in a fusion.
     plain[items::TABLE + 300] = 1;
     plain[items::METADATA + 300] = 0x06;

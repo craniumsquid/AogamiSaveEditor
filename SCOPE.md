@@ -115,7 +115,15 @@ Each is tried in the game before its field is made editable.
    gives (1, `0x02`), as from a box; taking one out marks it used, the game's only way to
    lose one; putting a used one back gives (1, `0x16`), as getting it again does; and taking
    out one added in the same session returns it to never found.
-8. **Miracles.**
+8. **Miracles.** Built, untried. Each of the 135 miracles the game uses, named and described
+   from its own files, in its order, with its Glory cost and prerequisite, can be set to not
+   available (0), available (`0x02`) or learned (`0x07`), the only states in real saves.
+   Learning one learns its prerequisites; unlearning one makes what needs it available; no
+   miracle in 21 real saves is learned without its prerequisite. Glory isn't spent or given
+   back. Not offered: switching a learned miracle off (16 can be, in the game; no save has
+   one off) and the unlock bits at `0x67a3`. To check in the game: whether a Divine Garrison
+   learned here adds its demon stock (`0x3d31` is stored, and slot 6 with Garrison VII
+   learned has 16 where VII would make 18).
 
 ### Names from the game
 
