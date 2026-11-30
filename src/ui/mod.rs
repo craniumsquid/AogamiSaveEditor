@@ -11,6 +11,7 @@ pub mod changes;
 pub mod compendium;
 pub mod demons;
 pub mod dialogs;
+pub mod essences;
 pub mod game;
 pub mod info;
 pub mod items;
@@ -67,17 +68,19 @@ pub enum Tab {
     Nahobino,
     Demons,
     Items,
+    Essences,
     Compendium,
     Backups,
     Info,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 7] = [
+    pub const ALL: [Tab; 8] = [
         Tab::Overview,
         Tab::Nahobino,
         Tab::Demons,
         Tab::Items,
+        Tab::Essences,
         Tab::Compendium,
         Tab::Backups,
         Tab::Info,
@@ -87,6 +90,7 @@ impl Tab {
     pub fn of(field: Field) -> Tab {
         match field {
             Field::Item(_) => Tab::Items,
+            Field::Essence(_) => Tab::Essences,
             Field::DemonStat(..) => Tab::Demons,
             Field::Skill(SkillHolder::Nahobino, _) => Tab::Nahobino,
             Field::Skill(SkillHolder::Compendium(_), _) | Field::CompendiumStat(..) => {
@@ -104,6 +108,7 @@ impl Tab {
             Tab::Nahobino => "Nahobino",
             Tab::Demons => "Demons",
             Tab::Items => "Items",
+            Tab::Essences => "Essences",
             Tab::Compendium => "Compendium",
             Tab::Backups => "Backups",
             Tab::Info => "Save info",
@@ -165,6 +170,8 @@ pub enum Action {
     SetSkill(SkillHolder, Option<usize>, u32),
     RemoveSkill(SkillHolder, usize),
     RevertSkills(SkillHolder),
+    /// Put an essence in the inventory (`true`) or take it out.
+    HoldEssence(usize, bool),
     Undo,
     Redo,
     ToggleChanges,
@@ -563,6 +570,10 @@ impl EditorApp {
                                             game::notice(ui, &self.game, actions);
                                             items::show(ui, session, actions)
                                         }
+                                        Tab::Essences => {
+                                            game::notice(ui, &self.game, actions);
+                                            essences::show(ui, session, actions)
+                                        }
                                         Tab::Compendium => {
                                             game::notice(ui, &self.game, actions);
                                             compendium::show(ui, session, actions)
@@ -765,6 +776,11 @@ impl EditorApp {
             Action::RemoveSkill(holder, i) => {
                 if let Some(session) = &mut self.session {
                     session.remove_skill(holder, i, time);
+                }
+            }
+            Action::HoldEssence(id, held) => {
+                if let Some(session) = &mut self.session {
+                    session.set_essence_held(id, held, time);
                 }
             }
             Action::RevertSkills(holder) => {

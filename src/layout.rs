@@ -333,9 +333,18 @@ pub mod items {
         }
     }
 
-    /// The most the editor lets an amount be. Each item has its own limit in the game, from
-    /// 1 to 99, which the editor doesn't know yet.
+    /// The most the editor lets an amount be where the game's own limit isn't known.
     pub const MAX: u64 = 99;
+
+    /// An essence's status byte, at [`METADATA`] + its ID. In real saves only four
+    /// combinations of amount and status occur: (0, 0) never found; (1, `NEW`) held, not yet
+    /// looked at; (1, `NEW | SEEN`) held; (0, `NEW | SEEN | USED`) used in a fusion. A used
+    /// essence got again is (1, `NEW | SEEN | USED`).
+    pub mod essence {
+        pub const NEW: u8 = 0x02;
+        pub const SEEN: u8 = 0x04;
+        pub const USED: u8 = 0x10;
+    }
     /// A byte per item ID after the amounts. For essences it marks them new, seen or used;
     /// for other items it isn't understood.
     pub const METADATA: usize = TABLE + COUNT;

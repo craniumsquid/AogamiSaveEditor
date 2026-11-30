@@ -191,6 +191,10 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
     for &(id, n) in &spec.items {
         plain[items::TABLE + id] = n;
     }
+    // Essences: #300 held and seen, #301 used in a fusion.
+    plain[items::TABLE + 300] = 1;
+    plain[items::METADATA + 300] = 0x06;
+    plain[items::METADATA + 301] = 0x16;
     container::rehash(&mut plain);
     plain
 }

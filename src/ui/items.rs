@@ -15,7 +15,13 @@ const SEARCH: &str = "item-search";
 const SHOWN: usize = 12;
 
 pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
-    let held = session.save().held_items();
+    // Essences have a tab of their own.
+    let held: Vec<(usize, u8)> = session
+        .save()
+        .held_items()
+        .into_iter()
+        .filter(|(id, _)| items::kind(*id) != ItemKind::Essence)
+        .collect();
     ui.label(theme::heading("Items", 34.0));
     ui.add(
         egui::Label::new(
@@ -58,10 +64,10 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     }
     widgets::card(ui, |ui| {
         ui.set_width(ui.available_width());
-        widgets::section_title(ui, "Essences and key items (read only)");
+        widgets::section_title(ui, "Key items (read only)");
         let shown: Vec<_> = held
             .iter()
-            .filter(|(id, _)| !items::kind(*id).editable())
+            .filter(|(id, _)| items::kind(*id) == ItemKind::KeyItem)
             .collect();
         if shown.is_empty() {
             ui.label(egui::RichText::new("None held.").color(theme::MUTED));

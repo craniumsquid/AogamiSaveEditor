@@ -477,3 +477,51 @@ fn changes_a_compendium_entry() {
     assert_eq!(save.demon_stat(2, 2), Some((27, 0, 27)));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn adds_takes_out_and_puts_back_essences() {
+    let (dir, mut ui) = app_with_game("essences");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Essences");
+    assert!(ui.sees("1 held, 2 found of 395"));
+    // Shows just the essence with this number, typed over what the search box holds.
+    let mut typed = "Find an essence".to_owned();
+    let mut find = |ui: &mut Harness, n: &str| {
+        ui.click_at(ui.find(&typed).center());
+        ui.press(Key::A, Modifiers::COMMAND);
+        typed = format!("item {n}");
+        ui.type_text(&typed);
+    };
+    // #300 held: take it out, and it is marked used.
+    find(&mut ui, "300");
+    ui.click("Take out");
+    // #301 used: put it back, held with its use remembered.
+    find(&mut ui, "301");
+    ui.click("Put back");
+    // #302 never found: add it, new.
+    find(&mut ui, "302");
+    ui.click("Add");
+    let session = ui.app.session().unwrap();
+    assert_eq!(session.essence(300), (0, 0x16));
+    assert_eq!(session.essence(301), (1, 0x16));
+    assert_eq!(session.essence(302), (1, 0x02));
+    assert!(ui.sees("Held, new · was not found"));
+    ui.set_scale(2.0);
+    ui.snapshot("18-essences");
+    // Taking out one just added puts it back to never found, not used.
+    ui.click("Take out");
+    assert_eq!(ui.app.session().unwrap().essence(302), (0, 0));
+    ui.click("Add");
+    // The Held filter lists what is held now.
+    ui.click("Held");
+    assert!(ui.sees("Held, used before"));
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.essence(300), Some((0, 0x16)));
+    assert_eq!(save.essence(301), Some((1, 0x16)));
+    assert_eq!(save.essence(302), Some((1, 0x02)));
+    assert_eq!(save.essence(303), Some((0, 0)));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

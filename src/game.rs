@@ -405,6 +405,28 @@ impl GameSave {
         Ok(())
     }
 
+    /// An essence as (amount, status): see [`layout::items::essence`].
+    pub fn essence(&self, id: usize) -> Option<(u8, u8)> {
+        (items::kind(id) == items::Kind::Essence).then(|| {
+            (
+                self.plain[items::TABLE + id],
+                self.plain[items::METADATA + id],
+            )
+        })
+    }
+
+    pub fn set_essence(&mut self, id: usize, amount: u8, status: u8) -> Result<()> {
+        if items::kind(id) != items::Kind::Essence {
+            bail!("item #{id} isn't an essence");
+        }
+        if amount > 1 {
+            bail!("an essence is held at most once");
+        }
+        self.plain[items::TABLE + id] = amount;
+        self.plain[items::METADATA + id] = status;
+        Ok(())
+    }
+
     /// How many of an item the save holds.
     pub fn item(&self, id: usize) -> Option<u8> {
         (id < items::COUNT).then(|| self.plain[items::TABLE + id])

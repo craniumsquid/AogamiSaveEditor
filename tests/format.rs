@@ -82,7 +82,9 @@ fn reads_the_known_values() {
         (0, 115, 22)
     );
     assert_eq!(demons[2].skills, vec![107]);
-    assert_eq!(save.held_items(), vec![(1, 12), (2, 3), (40, 1)]);
+    assert_eq!(save.held_items(), vec![(1, 12), (2, 3), (40, 1), (300, 1)]);
+    assert_eq!(save.essence(300), Some((1, 0x06)));
+    assert_eq!(save.essence(301), Some((0, 0x16)));
 }
 
 #[test]

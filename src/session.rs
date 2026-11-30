@@ -38,6 +38,30 @@ pub enum Field {
     Skill(SkillHolder, usize),
     /// The stat total a demon summoned from the Compendium will have: its ID, and the stat.
     CompendiumStat(u16, usize),
+    /// An essence, by its item ID: its status (high byte) and amount (low byte).
+    Essence(usize),
+}
+
+/// An essence's (amount, status) as a field's value.
+pub fn essence_value(amount: u8, status: u8) -> u64 {
+    ((status as u64) << 8) | amount as u64
+}
+
+/// An essence field's value as (amount, status).
+pub fn essence_parts(value: u64) -> (u8, u8) {
+    (value as u8, (value >> 8) as u8)
+}
+
+/// What an essence's (amount, status) means, in words.
+pub fn essence_state(amount: u8, status: u8) -> &'static str {
+    use crate::layout::items::essence::{NEW, SEEN, USED};
+    match (amount, status) {
+        (0, 0) => "Not found",
+        (0, _) => "Used",
+        (_, s) if s & USED != 0 => "Held, used before",
+        (_, s) if s & SEEN == 0 && s & NEW != 0 => "Held, new",
+        _ => "Held",
+    }
 }
 
 /// A skill slot as a field's value.
@@ -69,6 +93,7 @@ impl Field {
             Field::CompendiumStat(id, stat) => {
                 format!("Compendium #{id}: {}", demon::STAT_NAMES[stat])
             }
+            Field::Essence(id) => format!("Essence #{id}"),
         }
     }
 
@@ -81,9 +106,11 @@ impl Field {
             // Pixie's Magic and Slime's Vitality, raised to 20, loaded in the game.
             Field::DemonStat(..) => true,
             // Changed, taken away and added, for the Nahobino and demons: all loaded in the game.
-            Field::Skill(SkillHolder::Compendium(_), _) => false,
+            // Changed, taken away and added, for the Nahobino, demons and Compendium entries,
+            // and Compendium stats: all loaded in the game.
             Field::Skill(..) => true,
-            Field::CompendiumStat(..) => false,
+            Field::CompendiumStat(..) => true,
+            Field::Essence(_) => false,
         }
     }
 
@@ -157,6 +184,11 @@ impl Session {
         for id in (0..items::COUNT).filter(|&id| items::kind(id).editable()) {
             values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
         }
+        for id in (0..items::COUNT).filter(|&id| items::kind(id) == items::Kind::Essence) {
+            if let Some((amount, status)) = save.essence(id) {
+                values.insert(Field::Essence(id), essence_value(amount, status));
+            }
+        }
         let holders: Vec<SkillHolder> = std::iter::once(SkillHolder::Nahobino)
             .chain(
                 save.demons()
@@ -214,7 +246,7 @@ impl Session {
     /// What to call a field: an item by its name, where the game's files have been read.
     pub fn label(&self, field: Field) -> String {
         match (field, self.game()) {
-            (Field::Item(id), Some(game)) => game
+            (Field::Item(id) | Field::Essence(id), Some(game)) => game
                 .item_name(id)
                 .map_or_else(|| field.label(), str::to_owned),
             (Field::DemonStat(slot, stat), _) => {
@@ -255,6 +287,10 @@ impl Session {
     /// A value as the panels show it: a skill by name, a number grouped by thousands.
     pub fn value_text(&self, field: Field, value: u64) -> String {
         match field {
+            Field::Essence(_) => {
+                let (amount, status) = essence_parts(value);
+                essence_state(amount, status).to_owned()
+            }
             Field::Skill(..) => match skill_parts(value).1 {
                 0 => "none".to_owned(),
                 id => self.skill_label(id),
@@ -380,6 +416,34 @@ impl Session {
         }
     }
 
+    /// An essence as it is now, as (amount, status).
+    pub fn essence(&self, id: usize) -> (u8, u8) {
+        essence_parts(self.value(Field::Essence(id)).unwrap_or(0))
+    }
+
+    /// Puts an essence in the inventory or takes it out, as the game would: one never found
+    /// arrives new, as from a box; one taken out is marked used, the game's only way to lose
+    /// one, unless it was never found before this session, when it goes back to that.
+    pub fn set_essence_held(&mut self, id: usize, held: bool, time: f64) {
+        use crate::layout::items::essence::{NEW, SEEN, USED};
+        let field = Field::Essence(id);
+        let Some(now) = self.value(field) else {
+            return;
+        };
+        let (_, status) = essence_parts(now);
+        let (_, was_status) = essence_parts(self.original(field));
+        let after = match (held, was_status) {
+            (true, _) if status == 0 => essence_value(1, NEW),
+            (true, _) => essence_value(1, status),
+            (false, 0) => essence_value(0, 0),
+            (false, _) => essence_value(0, status | NEW | SEEN | USED),
+        };
+        self.record(vec![(field, now, after)], time);
+        if let Some(step) = self.undo.last_mut() {
+            step.at = f64::NEG_INFINITY;
+        }
+    }
+
     /// What to call a skill: its name, or its number in the game's tables.
     pub fn skill_label(&self, id: u32) -> String {
         self.game()
@@ -431,6 +495,10 @@ impl Session {
                 .save
                 .compendium_stat(id, stat)
                 .map_or(0, |(natural, bonus)| natural + bonus),
+            Field::Essence(id) => self
+                .save
+                .essence(id)
+                .map_or(0, |(amount, status)| essence_value(amount, status)),
         }
     }
 
@@ -449,7 +517,7 @@ impl Session {
                 let natural = self.save.demon_stat(slot, stat).map_or(0, |(n, _, _)| n);
                 natural..=stats::MAX
             }
-            Field::Skill(..) => 0..=u64::MAX,
+            Field::Skill(..) | Field::Essence(_) => 0..=u64::MAX,
             Field::CompendiumStat(id, stat) => {
                 let natural = self.save.compendium_stat(id, stat).map_or(0, |(n, _)| n);
                 natural..=stats::MAX
@@ -575,6 +643,10 @@ impl Session {
                 }
                 Field::CompendiumStat(id, stat) => {
                     save.set_compendium_stat(id, stat, change.after)?
+                }
+                Field::Essence(id) => {
+                    let (amount, status) = essence_parts(change.after);
+                    save.set_essence(id, amount, status)?
                 }
             }
         }

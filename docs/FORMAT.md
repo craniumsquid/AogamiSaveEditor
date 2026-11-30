@@ -72,7 +72,7 @@ in each save before it reads anything by offset.
 | `0x3d32` | Macca, u32 | verified |
 | `0x3d4a` | Glory, u32 | verified |
 | `0x4c72..0x4ff2` | Item amounts, a byte per item ID | verified |
-| `0x4ff2..0x5372` | A byte per item ID; for essences, new/seen/used bits | inferred |
+| `0x4ff2..0x5372` | A byte per item ID; for essences, new (`0x02`), seen (`0x04`) and used (`0x10`) bits | checked here for essences |
 | `0x18272` | Demon Compendium: an entry of 224 bytes per demon ID (0 to 394), all zero until registered. See below | checked here |
 | `0x59d52` | Quests: 224 × 26 bytes | inferred |
 | `0x68c5` | Last Leyline Fount; an invalid one sends the game to the title screen | verified |
@@ -123,6 +123,10 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   ID). In all 176 lists in 21 saves, skills are packed from the first slot, none twice, and
   every one is allowed by the game's `SkillData` for its holder, the Nahobino's all marked
   learned (1). A skill's name is row `ID − 1` of `SkillName`.
+- Essences (IDs 221–615, 297 named): amount and status occur in only four pairs in 5,959
+  essence slots: (0, `0x00`) never found, (1, `0x02`) held and new, (1, `0x06`) held, and
+  (0, `0x16`) used. No essence is seen but not held without having been used. Unused IDs
+  are all zero.
 - A Compendium entry, for the demon ID it is indexed by: natural stats (8 × u16) at `+0x00`,
   bonuses at `+0x10` (no totals: a summoned demon has natural plus bonuses), skill IDs (8 ×
   u16, no learn type) at `+0x40`, experience (u32) at `+0x50`, level (u16) at `+0x54`,
@@ -162,4 +166,5 @@ them; and no amount in 21 real saves is over its item's limit.
 | Nahobino stats, raised by the app through the bonuses (`0x99c`–`0x9a4`, with the totals) | Loaded with the new stats |
 | An item's amount changed, and an item not held added, by the app | Loaded with both |
 | Demon stats raised by the app through the bonuses: Pixie's Magic and Slime's Vitality to 20 | Loaded with both |
+| Compendium entries, by the app: a registered demon's stat raised and a skill changed, then the demon summoned from the Compendium | Summoned with both |
 | Skills, by the app: a demon's skill swapped, one taken away (the rest moved up), one added to an empty slot, and one given to the Nahobino | Each shown in its menu and usable |
