@@ -192,7 +192,7 @@ pub fn field_named(key: &str) -> Option<&'static FieldDef> {
 /// The fields a change to which has loaded in the game with the new value. `docs/FORMAT.md`
 /// lists each try. The app will offer only these; the command-line tool can change any
 /// editable field, to try it, and says when one hasn't been tried.
-pub const TRIED: &[&str] = &["macca"];
+pub const TRIED: &[&str] = &["macca", "glory"];
 
 pub fn tried(key: &str) -> bool {
     TRIED.contains(&key)

@@ -72,7 +72,7 @@ To finish Phase 0:
 
 Each is tried in the game before its field is made editable.
 
-1. **Macca and Glory.**
+1. **Macca and Glory.** Both tried in the game.
 2. **Items**: amounts. Item names come from the game's own files on the player's computer
    (see below); until then, IDs. Essences have a second byte, their new/seen/used mark, to
    keep consistent with the amount.
@@ -118,5 +118,6 @@ Vengeance save on Hard, `SysSave.sav` and `SysSaveLocal.sav`.
   total experience.
 - A copy of a real slot with Macca changed by `aogami-cli set` passes every check, differs
   from the original in those four bytes and the hash, and its backup is the original byte
-  for byte. It loaded in the game with 500,000 Macca: the first edit tried in the game.
+  for byte. It loaded in the game with 500,000 Macca: the first edit tried in the game. A
+  second slot, with Glory and Macca changed together, loaded with both.
 - Not yet run on Windows.

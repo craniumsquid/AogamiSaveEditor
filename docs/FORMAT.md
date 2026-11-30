@@ -118,3 +118,4 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
 | Change | Result |
 | --- | --- |
 | Macca, `0x3d32`: 360 to 500,000, in a slot at level 4 (Creation, Normal), written by `aogami-cli set` | Loaded with 500,000 Macca |
+| Glory, `0x3d4a`: 105 to 9,999, and Macca 9,739 to 100,000, in a slot at level 24 (Creation, Normal) | Loaded with both |
