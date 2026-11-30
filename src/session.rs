@@ -60,7 +60,8 @@ impl Field {
             Field::Value(key) => layout::tried(key),
             // Amounts changed, and items added from none, both loaded in the game.
             Field::Item(_) => true,
-            Field::DemonStat(..) => false,
+            // Pixie's Magic and Slime's Vitality, raised to 20, loaded in the game.
+            Field::DemonStat(..) => true,
         }
     }
 

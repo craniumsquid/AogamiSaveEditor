@@ -92,7 +92,7 @@ Each is tried in the game before its field is made editable.
 3. **Items.** Built, and tried in the game. Amounts of consumables and relics, up to each item's limit in
    the game, and adding ones not held, by name. Essences have a second byte, their
    new/seen/used mark, and key items tie into the story, so both stay read only.
-4. **Demon stats.** Built, untried. Strength, Vitality, Magic, Agility and Luck, through the
+4. **Demon stats.** Built, and tried in the game. Strength, Vitality, Magic, Agility and Luck, through the
    bonuses as for the Nahobino, which keeps each total equal to natural plus bonuses as the
    game expects (it resets demons' stats that aren't). HP and MP stay read only: in real saves
    a passive skill raises them past natural plus bonuses (+30% MP on one demon).

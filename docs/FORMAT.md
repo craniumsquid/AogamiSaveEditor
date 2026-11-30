@@ -149,3 +149,4 @@ them; and no amount in 21 real saves is over its item's limit.
 | Macca and Glory, written by the app to slot 11 (level 33, Creation, Normal) | Loaded with both |
 | Nahobino stats, raised by the app through the bonuses (`0x99c`–`0x9a4`, with the totals) | Loaded with the new stats |
 | An item's amount changed, and an item not held added, by the app | Loaded with both |
+| Demon stats raised by the app through the bonuses: Pixie's Magic and Slime's Vitality to 20 | Loaded with both |

@@ -341,7 +341,8 @@ fn raises_a_demons_stat_through_its_bonuses() {
     // The first demon, Demon 115 at level 22, is chosen; its Strength is 24, all natural.
     assert!(ui.sees("Demon 115"));
     assert!(ui.sees("Natural 24 · bonuses 0"));
-    assert!(ui.sees("UNTRIED"));
+    // Tried in the game, so not marked.
+    assert!(!ui.sees("UNTRIED"));
     for _ in 0..6 {
         ui.click_nth("+", 0);
     }

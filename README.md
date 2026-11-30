@@ -14,8 +14,7 @@ Steam Deck.
   the stat's bonuses, as a Balm's does.
 - **Items**: how many of each consumable and relic, up to the most the game lets you carry,
   and adding ones you don't have, searched by name.
-- **Demons' stats**: Strength, Vitality, Magic, Agility and Luck, the same way. Not yet
-  tried in the game, so marked UNTRIED.
+- **Demons' stats**: Strength, Vitality, Magic, Agility and Luck, the same way.
 
 Each of these has been changed in a save that then loaded in the game with the new value.
 Anything added later is marked **UNTRIED** until it has been. The app also shows the demons, the canon, difficulty and play time, and the save file's details.
