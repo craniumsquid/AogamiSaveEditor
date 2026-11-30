@@ -166,11 +166,29 @@ pub fn game_save(spec: &Spec) -> Vec<u8> {
     container::encrypt(&game_save_plain(spec)).expect("a whole number of blocks")
 }
 
-/// A sample system save, encrypted.
-pub fn system_save() -> Vec<u8> {
-    let mut plain = vec![0u8; layout::SYS_SAVE_SIZE];
-    let head = header(layout::SYS_CLASS).write();
+/// A sample settings file of the given size and class, encrypted.
+fn settings(size: usize, class: &str, payload_at: usize) -> Vec<u8> {
+    let mut plain = vec![0u8; size];
+    let head = header(class).write();
     put(&mut plain, container::HASHED_FROM, &head);
-    assert_eq!(container::HASHED_FROM + head.len(), layout::SYS_PAYLOAD_AT);
+    assert_eq!(container::HASHED_FROM + head.len(), payload_at);
     container::seal(&plain).expect("a whole number of blocks")
+}
+
+/// A sample `SysSave.sav`, encrypted.
+pub fn system_save() -> Vec<u8> {
+    settings(
+        layout::SYS_SAVE_SIZE,
+        layout::SYS_CLASS,
+        layout::SYS_PAYLOAD_AT,
+    )
+}
+
+/// A sample `SysSaveLocal.sav`, encrypted.
+pub fn local_save() -> Vec<u8> {
+    settings(
+        layout::LOCAL_SAVE_SIZE,
+        layout::LOCAL_CLASS,
+        layout::LOCAL_PAYLOAD_AT,
+    )
 }

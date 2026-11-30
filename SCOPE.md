@@ -1,6 +1,6 @@
 # Scope
 
-Da'at is a save editor for Shin Megami Tensei V: Vengeance, written from scratch in Rust,
+Aogami is a save editor for Shin Megami Tensei V: Vengeance, written from scratch in Rust,
 modelled on [Nautiloid](https://github.com/craniumsquid/NautiloidSE): a format engine first,
 a command-line tool to work fields out, then an app with a Changes panel where every change
 reverts on its own, and undo and redo.
@@ -32,25 +32,29 @@ the original: it replaces the slot. That makes the backup the safety net:
 
 ### Phase 0: format engine and command-line tool
 
-Built; not yet run against real saves.
+Built, and checked against real saves (see Status); no edit has been tried in the game yet.
 
 - Decrypting and encrypting (AES-256, ECB), the SHA-1 at the start of the decrypted file,
   and the Unreal save header, each writing back byte for byte.
 - The known fields by offset, the demon table and the item amounts.
-- Finding the slots: by size and the save class inside, not by file name.
+- Finding the slots (`GameSave01.sav` to `GameSave20.sav`) and the two settings files, by
+  size and the save class inside, not by file name.
 - Writing a slot back as above, and restoring a backup.
-- `daat-cli`: list, info, check, fields, demons, items, diff, decrypt, encrypt, set,
+- `aogami-cli`: list, info, check, fields, demons, items, diff, decrypt, encrypt, set,
   restore, sample.
-- Tests against saves made in code, and against real saves when `DAAT_SAVES` points at them.
+- Tests against saves made in code, and against real saves when `AOGAMI_SAVES` points at them.
 
 To finish Phase 0:
 
-1. Run `daat-cli check` on real saves (several slots, both canons, a New Game+ save, and the
-   system save), and `DAAT_SAVES=... cargo test`. This confirms the slot file names, the
-   header shape and that the layout applies.
-2. Change Macca with `daat-cli set`, load the slot in the game, and see the new amount. That
+1. ~~Run the checks on real saves.~~ Done on one player's 20 slots and both settings files.
+   Still to check: a Canon of Vengeance save (all 20 read as canon 1, Creation, if `0x53a`
+   means what the notes say), Hard and Safety difficulty, and New Game+.
+2. Change Macca with `aogami-cli set`, load the slot in the game, and see the new amount. That
    is the first edit tried in the game, and it proves the whole write path.
-3. Find out whether Steam Cloud keeps or replaces a slot written while the game is closed.
+3. Find out whether Steam Cloud keeps a slot written while the game is closed. The folder is
+   under Steam Auto-Cloud (`steam_autocloud.vdf`), which compares the local files with the
+   cloud's when the game starts; the expectation is that Steam uploads the changed slot, or
+   asks which copy to keep, and the local one should be chosen.
 
 ### Phase 1: the app
 
@@ -97,5 +101,21 @@ its own piece of work; the tabs show IDs until it is done.
 
 ## Status
 
-Phase 0 is built and passes its tests on saves made in code. Nothing has been tried against
-real saves or in the game yet.
+Phase 0 is built and passes its tests on saves made in code and on real saves: 20 game
+saves, from level 4 to 74 and 31 minutes to 21 hours of play, `SysSave.sav` and
+`SysSaveLocal.sav`, all at game build Unreal 4.27.2.
+
+- Every file decrypts, and encrypts back byte for byte; every hash matches; every Unreal
+  header writes back byte for byte.
+- Every game save is 449,680 bytes with its data at `0x4d0`, so the published offsets apply.
+- The values read are consistent across the saves: names, level, difficulty and play time
+  match what each save is; stats rise with level; each save holds as many demons as its
+  stock allows (16 at the end); Macca and Glory are plausible.
+- Two published fields aren't what they were said to be. `stat_points` (`0x9ca`) grows with
+  level (1 at level 4, 98 at 74), so it isn't the points waiting to be assigned, and is read
+  only until it is understood. `exp` (`0x9c0`) falls between level 67 and 74, so it isn't the
+  total experience.
+- A copy of a real slot with Macca changed by `aogami-cli set` passes every check, differs
+  from the original in those four bytes and the hash, and its backup is the original byte
+  for byte. It hasn't been loaded in the game yet.
+- Not yet run on Windows.

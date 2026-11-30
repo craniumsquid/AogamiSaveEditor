@@ -1,7 +1,8 @@
 //! Finding the game's save slots.
 //!
-//! The Steam version keeps them in `%APPDATA%\SEGA\SMT5V\Steam\<Steam user ID>\`: a `.sav`
-//! file per slot and one system save for the settings. The game has a fixed set of slots, so
+//! The Steam version keeps them in `%APPDATA%\SEGA\SMT5V\Steam\<Steam user ID>\`:
+//! `GameSave01.sav` to `GameSave20.sav`, one per slot, and two settings files, `SysSave.sav`
+//! and `SysSaveLocal.sav`. Steam Cloud keeps the folder (it holds `steam_autocloud.vdf`). The game has a fixed set of slots, so
 //! an edit is written back over the slot it came from (see [`crate::write`]). Files are told
 //! apart by their size and the save class inside them, not by their names.
 
@@ -18,7 +19,10 @@ pub const STEAM_APP_ID: &str = "1875830";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Game,
+    /// `SysSave.sav`: the settings shared by every slot.
     System,
+    /// `SysSaveLocal.sav`: a smaller settings file, not understood.
+    Local,
 }
 
 #[derive(Clone, Debug)]
@@ -138,7 +142,12 @@ pub fn save_folders(root: &Path) -> Vec<PathBuf> {
 /// What kind of save a file is, by its size and the class inside it. `None` for anything else.
 pub fn kind_of(path: &Path) -> Option<Kind> {
     let size = std::fs::metadata(path).ok()?.len() as usize;
-    if size != layout::GAME_SAVE_SIZE && size != layout::SYS_SAVE_SIZE {
+    let sizes = [
+        layout::GAME_SAVE_SIZE,
+        layout::SYS_SAVE_SIZE,
+        layout::LOCAL_SAVE_SIZE,
+    ];
+    if !sizes.contains(&size) {
         return None;
     }
     let bytes = std::fs::read(path).ok()?;
@@ -147,11 +156,12 @@ pub fn kind_of(path: &Path) -> Option<Kind> {
     match header.class.text.as_str() {
         layout::GAME_CLASS => Some(Kind::Game),
         layout::SYS_CLASS => Some(Kind::System),
+        layout::LOCAL_CLASS => Some(Kind::Local),
         _ => None,
     }
 }
 
-/// The number at the end of a file's name: 3 for `GameSave03.sav`.
+/// The number at the end of a file's name: the slot, 3 for `GameSave03.sav`.
 fn number_of(path: &Path) -> Option<u32> {
     let stem = path.file_stem()?.to_str()?;
     let digits = stem.len() - stem.trim_end_matches(|c: char| c.is_ascii_digit()).len();

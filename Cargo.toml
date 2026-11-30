@@ -1,5 +1,5 @@
 [package]
-name = "daat-save-editor"
+name = "aogami-save-editor"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.88"
@@ -10,11 +10,11 @@ readme = "README.md"
 publish = false
 
 [lib]
-name = "daat"
+name = "aogami"
 
 [[bin]]
-name = "daat-cli"
-path = "src/bin/daat-cli.rs"
+name = "aogami-cli"
+path = "src/bin/aogami-cli.rs"
 
 [dependencies]
 anyhow = "1"

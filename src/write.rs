@@ -24,20 +24,20 @@ use std::path::{Path, PathBuf};
 pub fn default_backups_dir() -> PathBuf {
     if let Some(appdata) = std::env::var_os("APPDATA") {
         return PathBuf::from(appdata)
-            .join("Daat Save Editor")
+            .join("Aogami Save Editor")
             .join("Backups");
     }
     let data = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
         .unwrap_or_else(|| PathBuf::from("."));
-    data.join("daat-save-editor").join("backups")
+    data.join("aogami-save-editor").join("backups")
 }
 
 /// Writes `bytes` to `path` by way of a temporary file beside it.
 fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".daat-tmp");
+    tmp.push(".aogami-tmp");
     let tmp = PathBuf::from(tmp);
     let result = (|| -> Result<()> {
         let mut file = std::fs::File::create(&tmp)?;

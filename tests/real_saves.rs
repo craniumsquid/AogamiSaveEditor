@@ -1,16 +1,16 @@
 //! Checks against real saves. They are private and not in the repository: point
-//! `DAAT_SAVES` at a folder holding them (searched to any depth) to run these. Without it
+//! `AOGAMI_SAVES` at a folder holding them (searched to any depth) to run these. Without it
 //! the tests pass without checking anything.
 
-use daat::container;
-use daat::game::GameSave;
-use daat::gvas::Header;
-use daat::layout;
+use aogami::container;
+use aogami::game::GameSave;
+use aogami::gvas::Header;
+use aogami::layout;
 use std::path::{Path, PathBuf};
 
 fn saves() -> Vec<PathBuf> {
-    let Some(root) = std::env::var_os("DAAT_SAVES") else {
-        eprintln!("DAAT_SAVES isn't set: skipping the checks against real saves");
+    let Some(root) = std::env::var_os("AOGAMI_SAVES") else {
+        eprintln!("AOGAMI_SAVES isn't set: skipping the checks against real saves");
         return Vec::new();
     };
     let mut found = Vec::new();
@@ -29,7 +29,7 @@ fn saves() -> Vec<PathBuf> {
         }
     }
     found.sort();
-    assert!(!found.is_empty(), "DAAT_SAVES holds no .sav files");
+    assert!(!found.is_empty(), "AOGAMI_SAVES holds no .sav files");
     found
 }
 
@@ -58,12 +58,16 @@ fn check(path: &Path) {
             eprintln!(
                 "{}: {}",
                 path.display(),
-                daat::slots::Summary::of(&save).unwrap().line()
+                aogami::slots::Summary::of(&save).unwrap().line()
             );
         }
         layout::SYS_CLASS => {
             assert_eq!(bytes.len(), layout::SYS_SAVE_SIZE);
             assert_eq!(container::HASHED_FROM + len, layout::SYS_PAYLOAD_AT);
+        }
+        layout::LOCAL_CLASS => {
+            assert_eq!(bytes.len(), layout::LOCAL_SAVE_SIZE);
+            assert_eq!(container::HASHED_FROM + len, layout::LOCAL_PAYLOAD_AT);
         }
         other => panic!("{}: unknown class {other:?}", path.display()),
     }

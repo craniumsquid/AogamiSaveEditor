@@ -20,6 +20,10 @@ pub const GAME_CLASS: &str = "SaveObject";
 pub const PAYLOAD_AT: usize = 0x4d0;
 pub const SYS_CLASS: &str = "SystemSaveObject";
 pub const SYS_PAYLOAD_AT: usize = 0x4d6;
+/// A second, smaller settings file, `SysSaveLocal.sav`. Not understood.
+pub const LOCAL_SAVE_SIZE: usize = 0xc20;
+pub const LOCAL_CLASS: &str = "SystemLocalSaveObject";
+pub const LOCAL_PAYLOAD_AT: usize = 0x4db;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ty {
@@ -155,12 +159,13 @@ pub const FIELDS: &[FieldDef] = &[
         "Current HP. The game restores or clamps it."),
     field("mp", "MP", 0x9be, Ty::U16, Verified, false, ""),
     field("exp", "Experience", 0x9c0, Ty::U64, Verified, false,
-        "The game doesn't level up from a changed total; items that grant levels are the \
-         safer way."),
+        "Not the total: in real saves it is 38,890 at level 67 and 9,722 at level 74, so it \
+         looks like experience within the level."),
     field("level", "Level", 0x9c8, Ty::U16, Verified, false,
         "Changing it leaves the natural stats at the old level's."),
-    field("stat_points", "Unassigned stat points", 0x9ca, Ty::U16, Verified, true,
-        "Points the player can assign. Use a New Testament Tablet after changing it."),
+    field("stat_points", "Stat points", 0x9ca, Ty::U16, Verified, false,
+        "Published as points waiting to be assigned, but in real saves it grows with level \
+         (1 at level 4, 98 at level 74), so it looks like the points granted so far."),
     field("first_name", "First name", 0x9d0, Ty::Utf16(16), Verified, false, ""),
     field("last_name", "Last name", 0x9e8, Ty::Utf16(16), Verified, false, ""),
     field("full_name", "Full name", 0xa10, Ty::Utf16(40), Verified, false, ""),

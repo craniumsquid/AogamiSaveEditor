@@ -15,15 +15,19 @@ Where this project has checked something itself, the table at the end says so.
 
 ## The saves folder
 
-`%APPDATA%\SEGA\SMT5V\Steam\<Steam user ID>\`, with a `.sav` file per slot and one system
-save. Under Proton, the same path inside `steamapps/compatdata/1875830/pfx`. The editor
-tells the files apart by size and save class, so the exact file names don't matter to it;
-they are still to be confirmed against real saves.
+`%APPDATA%\SEGA\SMT5V\Steam\<Steam user ID>\`; under Proton, the same path inside
+`steamapps/compatdata/1875830/pfx`. The folder name is the Steam account ID, which
+`steam_autocloud.vdf` in the folder repeats: Steam Auto-Cloud keeps the folder.
 
 | File | Size | Save class | Game's data starts |
 | --- | --- | --- | --- |
-| Game save (one per slot) | 449,680 bytes (`0x6dc90`) | `SaveObject` | `0x4d0` |
-| System save | 4,832 bytes (`0x12e0`) | `SystemSaveObject` | `0x4d6` |
+| `GameSave01.sav` to `GameSave20.sav`, one per slot | 449,680 bytes (`0x6dc90`) | `SaveObject` | `0x4d0` |
+| `SysSave.sav`: settings | 4,832 bytes (`0x12e0`) | `SystemSaveObject` | `0x4d6` |
+| `SysSaveLocal.sav`: not understood | 3,104 bytes (`0xc20`) | `SystemLocalSaveObject` | `0x4db` |
+
+All three are encrypted and hashed the same way. The editor tells them apart by size and save
+class, not by name. In the saves seen, the slots are numbered from 01; there is no
+`GameSave00.sav`.
 
 ## Encryption
 
@@ -55,9 +59,9 @@ in each save before it reads anything by offset.
 | `0x5d0` | Play time, seconds, u32 | verified |
 | `0x988..0x9b8` | Nahobino stats: natural, bonuses, current; 8 u16 each (HP, MP, St, Vi, Ma, Ag, Lu, unused) | verified |
 | `0x9bc`, `0x9be` | Current HP and MP | verified |
-| `0x9c0` | Experience, u64 | verified |
+| `0x9c0` | Experience, u64; not the total (see below) | verified |
 | `0x9c8` | Level, u16 | verified |
-| `0x9ca` | Unassigned stat points, u16 | verified |
+| `0x9ca` | Published as unassigned stat points, u16; grows with level (see below) | verified |
 | `0x9d0`, `0x9e8`, `0xa10` | First, last and full name, UTF-16 | verified |
 | `0xa38..0xa78` | Nahobino skills: 8 × (u32 how learned, u32 skill ID) | verified |
 | `0xb50` | Nahobino innate skill | verified |
@@ -82,6 +86,25 @@ Demon record, from its start: stats as for the Nahobino (`0x00`, `0x10`, `0x20`)
 Aogami's offsets agree with these for the player's stats, experience, level and names. Its
 offsets for Macca, Glory and items don't: they appear to assume the original game's table of
 24 demons rather than Vengeance's 30. Kadishutu's are used here.
+
+## Checked against real saves
+
+One player's 20 slots (levels 4 to 74, 31 minutes to 21 hours of play, Normal, all with canon
+`1`) and both settings files:
+
+- All decrypt and encrypt back byte for byte; every hash matches; every header writes back
+  byte for byte, with engine `4.27.2-0+++UE4+Release-4.27`, save game version 2, package
+  version 522 and 55 custom versions, as published.
+- Every game save is 449,680 bytes with its data at `0x4d0`.
+- Read at the published offsets: names, level, difficulty, play time, save time (it matches
+  the file's own time), stats that rise with level, Macca, Glory, a demon count equal to the
+  demon stock (`0x3d31`), and item amounts all look right.
+- `0x9ca` is 1 at level 4, 24 at 24, 45 at 36, 85 at 67 and 98 at 74. That fits a total of
+  points granted (a point a level, and more from story events), not points waiting to be
+  assigned, which a player would normally have spent. The editor keeps it read only.
+- `0x9c0` is 38,890 at level 67 and 9,722 at level 74: not the total experience. Probably
+  experience within the current level.
+- The save time at `0x4f4` is the local time of the computer that saved.
 
 ## Tried in the game
 

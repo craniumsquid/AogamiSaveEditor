@@ -1,17 +1,17 @@
 //! The format engine against saves made in code.
 
-use daat::container;
-use daat::game::{GameSave, Value};
-use daat::gvas::Header;
-use daat::layout::{self, field_named};
-use daat::sample::{self, Spec};
-use daat::slots::{self, Kind};
-use daat::write;
+use aogami::container;
+use aogami::game::{GameSave, Value};
+use aogami::gvas::Header;
+use aogami::layout::{self, field_named};
+use aogami::sample::{self, Spec};
+use aogami::slots::{self, Kind};
+use aogami::write;
 use std::path::PathBuf;
 
 /// A fresh folder under the system's temporary folder.
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("daat-test-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("aogami-test-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -91,14 +91,14 @@ fn edits_touch_only_their_bytes() {
     let before = save.plain.clone();
     save.set(field_named("macca").unwrap(), 9_999_999).unwrap();
     save.set_item(2, 99).unwrap();
-    let lines = daat::diff::report(&before, &save.plain);
+    let lines = aogami::diff::report(&before, &save.plain);
     assert_eq!(lines.len(), 2, "{lines:#?}");
     assert!(lines[0].contains("macca") && lines[0].contains("(12345 -> 9999999)"));
     assert!(lines[1].contains("item #2 amount"));
     // Read only and out of range are refused.
     assert!(save.set(field_named("level").unwrap(), 99).is_err());
     assert!(save
-        .set(field_named("stat_points").unwrap(), 70_000)
+        .set(field_named("play_time").unwrap(), 1 << 32)
         .is_err());
     assert!(save.set_item(layout::items::COUNT, 1).is_err());
     // The sealed file opens with the edits and a good hash.
@@ -127,7 +127,7 @@ fn slots_are_found_by_what_they_hold() {
     let user = dir.join("76561190000000000");
     std::fs::create_dir_all(&user).unwrap();
     std::fs::write(
-        user.join("GameSave00.sav"),
+        user.join("GameSave01.sav"),
         sample::game_save(&Spec::default()),
     )
     .unwrap();
@@ -135,8 +135,14 @@ fn slots_are_found_by_what_they_hold() {
         first_name: "Nahobino".into(),
         ..Spec::default()
     };
-    std::fs::write(user.join("GameSave01.sav"), sample::game_save(&other)).unwrap();
+    std::fs::write(user.join("GameSave02.sav"), sample::game_save(&other)).unwrap();
     std::fs::write(user.join("SysSave.sav"), sample::system_save()).unwrap();
+    std::fs::write(user.join("SysSaveLocal.sav"), sample::local_save()).unwrap();
+    std::fs::write(
+        user.join("steam_autocloud.vdf"),
+        b"\"steam_autocloud.vdf\"\n{\n}\n",
+    )
+    .unwrap();
     std::fs::write(user.join("notes.sav"), b"not a save").unwrap();
     assert_eq!(slots::save_folders(&dir), vec![user.clone()]);
     let found = slots::list(&user);
@@ -144,9 +150,10 @@ fn slots_are_found_by_what_they_hold() {
     assert_eq!(
         kinds,
         vec![
-            (Kind::Game, Some(0)),
             (Kind::Game, Some(1)),
-            (Kind::System, None)
+            (Kind::Game, Some(2)),
+            (Kind::System, None),
+            (Kind::Local, None),
         ]
     );
     let summary = found[1].summary().unwrap();
@@ -181,7 +188,7 @@ fn overwriting_a_slot_backs_it_up_and_checks_it() {
     assert_eq!(reread.int("glory"), 5000);
     // Nothing else changed.
     let (before, _) = container::open(&original).unwrap();
-    let lines = daat::diff::report(&before, &reread.plain);
+    let lines = aogami::diff::report(&before, &reread.plain);
     assert_eq!(lines.len(), 1, "{lines:#?}");
     // No temporary file is left beside the slot.
     let names: Vec<_> = std::fs::read_dir(slot.parent().unwrap())
@@ -195,7 +202,7 @@ fn overwriting_a_slot_backs_it_up_and_checks_it() {
 #[test]
 fn a_slot_the_game_saved_to_since_is_left_alone() {
     let dir = temp_dir("stale");
-    let slot = dir.join("GameSave00.sav");
+    let slot = dir.join("GameSave01.sav");
     let opened = sample::game_save(&Spec::default());
     // The game saves to the slot after it was opened.
     let newer = sample::game_save(&Spec {

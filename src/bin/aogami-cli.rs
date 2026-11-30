@@ -2,14 +2,14 @@
 //! edits the app will make. Run it without arguments for its commands.
 
 use anyhow::{bail, Context, Result};
-use daat::game::{difficulty_name, GameSave, Value};
-use daat::gvas::Header;
-use daat::slots::{self, Kind};
-use daat::{container, diff, layout, sample, time, write};
+use aogami::game::{difficulty_name, GameSave, Value};
+use aogami::gvas::Header;
+use aogami::slots::{self, Kind};
+use aogami::{container, diff, layout, sample, time, write};
 use std::path::{Path, PathBuf};
 
 const USAGE: &str = "\
-daat-cli: look inside Shin Megami Tensei V: Vengeance saves
+aogami-cli: look inside Shin Megami Tensei V: Vengeance saves
 
 Any command that reads a save takes the game's encrypted .sav or a decrypted copy.
 
@@ -122,6 +122,7 @@ fn list(folder: Option<PathBuf>) -> Result<()> {
                 let name = slot.path.file_name().unwrap_or_default().to_string_lossy();
                 match slot.kind {
                     Kind::System => println!("  {name:<20} system save (settings)"),
+                    Kind::Local => println!("  {name:<20} local system save"),
                     Kind::Game => match slot.summary() {
                         Ok(s) => println!("  {name:<20} {}", s.line()),
                         Err(e) => println!("  {name:<20} can't be read: {e:#}"),
