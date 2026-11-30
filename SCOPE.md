@@ -108,7 +108,7 @@ Each is tried in the game before its field is made editable.
    the demon in stock in real saves, and its skills follow the same rules (packed, none twice,
    all allowed, in 1,073 entries). Registering a demon that isn't, and level or experience,
    aren't offered: an entry's natural stats come with its level.
-7. **Essences.** Built, untried. Each essence the game names, with whether it is held (its
+7. **Essences.** Built, and tried in the game. Each essence the game names, with whether it is held (its
    amount, 0 or 1) and its status (a byte at `0x4ff2 + ID`: new `0x02`, seen `0x04`, used
    `0x10`). In 21 real saves only four combinations occur: never found (0, 0), held and new
    (1, `0x02`), held (1, `0x06`), and used in a fusion (0, `0x16`). So adding one never found

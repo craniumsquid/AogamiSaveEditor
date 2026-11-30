@@ -167,4 +167,5 @@ them; and no amount in 21 real saves is over its item's limit.
 | An item's amount changed, and an item not held added, by the app | Loaded with both |
 | Demon stats raised by the app through the bonuses: Pixie's Magic and Slime's Vitality to 20 | Loaded with both |
 | Compendium entries, by the app: a registered demon's stat raised and a skill changed, then the demon summoned from the Compendium | Summoned with both |
+| Essences, by the app: one never found added, one held taken out, one used put back | Each shown as such in the game |
 | Skills, by the app: a demon's skill swapped, one taken away (the rest moved up), one added to an empty slot, and one given to the Nahobino | Each shown in its menu and usable |

@@ -110,7 +110,8 @@ impl Field {
             // and Compendium stats: all loaded in the game.
             Field::Skill(..) => true,
             Field::CompendiumStat(..) => true,
-            Field::Essence(_) => false,
+            // Added, taken out and put back: all loaded in the game.
+            Field::Essence(_) => true,
         }
     }
 
