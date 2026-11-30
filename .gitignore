@@ -1,3 +1,10 @@
 /target
 # Real saves are private and stay out of the repository.
 *.sav
+
+# Game files used for research are the game's, not this project's.
+*.pak
+*.utoc
+*.ucas
+*.7z
+*.7z.*
