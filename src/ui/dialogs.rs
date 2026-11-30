@@ -351,7 +351,7 @@ fn skill(
              to another demon, and enemies' actions, aren't offered.",
             match holder {
                 SkillHolder::Nahobino => " and the Nahobino's own",
-                SkillHolder::Demon(_) => " and its own",
+                SkillHolder::Demon(_) | SkillHolder::Compendium(_) => " and its own",
             }
         ),
         theme::TEXT_SOFT,

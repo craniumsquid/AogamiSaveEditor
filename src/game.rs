@@ -2,7 +2,7 @@
 
 use crate::container;
 use crate::gvas::Header;
-use crate::layout::{self, demon, items, FieldDef, Ty};
+use crate::layout::{self, compendium, demon, items, FieldDef, Ty};
 use anyhow::{bail, Context, Result};
 use std::fmt;
 
@@ -46,6 +46,16 @@ pub struct Demon {
 pub enum SkillHolder {
     Nahobino,
     Demon(usize),
+    /// A demon's entry in the Compendium, by the demon's ID.
+    Compendium(u16),
+}
+
+/// A registered demon, as its Compendium entry has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Registered {
+    pub id: u16,
+    pub level: u16,
+    pub exp: u64,
 }
 
 /// How a skill was learned, as the save records it: 0 the holder's own, 1 learned later.
@@ -225,16 +235,24 @@ impl GameSave {
         Ok(match holder {
             SkillHolder::Nahobino => layout::NAHOBINO_SKILLS,
             SkillHolder::Demon(slot) => self.demon_at(slot)? + demon::SKILLS,
+            SkillHolder::Compendium(id) => self.entry_at(id)? + compendium::SKILLS,
         })
     }
 
-    /// A skill slot as (how learned, skill ID); ID 0 is an empty slot.
+    /// A skill slot as (how learned, skill ID); ID 0 is an empty slot. A Compendium entry
+    /// keeps only IDs, so its slots read as learned 0.
     pub fn skill_slot(&self, holder: SkillHolder, i: usize) -> Option<(u32, u32)> {
         if i >= layout::SKILL_SLOTS {
             return None;
         }
-        let at = self.skills_at(holder).ok()? + i * 8;
-        Some((self.uint(at, 4) as u32, self.uint(at + 4, 4) as u32))
+        let at = self.skills_at(holder).ok()?;
+        Some(match holder {
+            SkillHolder::Compendium(_) => (0, self.uint(at + i * 2, 2) as u32),
+            _ => (
+                self.uint(at + i * 8, 4) as u32,
+                self.uint(at + i * 8 + 4, 4) as u32,
+            ),
+        })
     }
 
     pub fn set_skill_slot(
@@ -247,10 +265,82 @@ impl GameSave {
         if i >= layout::SKILL_SLOTS {
             bail!("there are {} skill slots", layout::SKILL_SLOTS);
         }
-        let at = self.skills_at(holder)? + i * 8;
-        self.put_uint(at, 4, learn as u64);
-        self.put_uint(at + 4, 4, id as u64);
+        let at = self.skills_at(holder)?;
+        match holder {
+            SkillHolder::Compendium(_) => {
+                if id > u16::MAX as u32 {
+                    bail!("a Compendium entry holds skill IDs up to {}", u16::MAX);
+                }
+                self.put_uint(at + i * 2, 2, id as u64);
+            }
+            _ => {
+                self.put_uint(at + i * 8, 4, learn as u64);
+                self.put_uint(at + i * 8 + 4, 4, id as u64);
+            }
+        }
         Ok(())
+    }
+
+    fn entry_at(&self, id: u16) -> Result<usize> {
+        let id = id as usize;
+        if id >= compendium::COUNT {
+            bail!(
+                "the Compendium has entries for demon IDs below {}",
+                compendium::COUNT
+            );
+        }
+        let at = compendium::TABLE + id * compendium::SIZE;
+        if self.plain[at..at + compendium::SIZE]
+            .iter()
+            .all(|&b| b == 0)
+        {
+            bail!("demon #{id} isn't registered in the Compendium");
+        }
+        Ok(at)
+    }
+
+    /// The demons registered in the Compendium, by ID.
+    pub fn compendium(&self) -> Vec<Registered> {
+        (0..compendium::COUNT as u16)
+            .filter_map(|id| {
+                let at = self.entry_at(id).ok()?;
+                Some(Registered {
+                    id,
+                    level: self.uint(at + compendium::LEVEL, 2) as u16,
+                    exp: self.uint(at + compendium::EXP, 4),
+                })
+            })
+            .collect()
+    }
+
+    /// A registered demon's stat (0 HP to 6 Luck) as (natural, bonuses).
+    pub fn compendium_stat(&self, id: u16, stat: usize) -> Option<(u64, u64)> {
+        let at = self.entry_at(id).ok()? + stat * 2;
+        (stat < 7).then(|| {
+            (
+                self.uint(at + compendium::NATURAL_STATS, 2),
+                self.uint(at + compendium::BONUS_STATS, 2),
+            )
+        })
+    }
+
+    /// Sets the stat a demon summoned from the Compendium will have, through its bonuses.
+    pub fn set_compendium_stat(&mut self, id: u16, stat: usize, total: u64) -> Result<()> {
+        if !demon::EDITABLE_STATS.contains(&stat) {
+            bail!("a demon's HP and MP aren't changed: passive skills raise them");
+        }
+        let at = self.entry_at(id)? + stat * 2;
+        let natural = self.uint(at + compendium::NATURAL_STATS, 2);
+        if total < natural || total - natural > u16::MAX as u64 {
+            bail!("a stat can't be less than its natural {natural}");
+        }
+        self.put_uint(at + compendium::BONUS_STATS, 2, total - natural);
+        Ok(())
+    }
+
+    /// A registered demon's innate skill.
+    pub fn compendium_innate(&self, id: u16) -> Option<u32> {
+        Some(self.uint(self.entry_at(id).ok()? + compendium::INNATE, 2) as u32)
     }
 
     /// The Nahobino's skill IDs, by slot, 0 for an empty slot.

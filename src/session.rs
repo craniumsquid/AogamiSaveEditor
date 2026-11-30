@@ -36,6 +36,8 @@ pub enum Field {
     DemonStat(usize, usize),
     /// A skill slot, held as how it was learned (high 32 bits) and the skill's ID (low).
     Skill(SkillHolder, usize),
+    /// The stat total a demon summoned from the Compendium will have: its ID, and the stat.
+    CompendiumStat(u16, usize),
 }
 
 /// A skill slot as a field's value.
@@ -52,7 +54,7 @@ impl Field {
     pub fn def(self) -> Option<&'static FieldDef> {
         match self {
             Field::Value(key) => layout::field_named(key),
-            Field::Item(_) | Field::DemonStat(..) | Field::Skill(..) => None,
+            _ => None,
         }
     }
 
@@ -64,6 +66,9 @@ impl Field {
                 format!("Demon slot {slot}: {}", demon::STAT_NAMES[stat])
             }
             Field::Skill(_, i) => format!("Skill {}", i + 1),
+            Field::CompendiumStat(id, stat) => {
+                format!("Compendium #{id}: {}", demon::STAT_NAMES[stat])
+            }
         }
     }
 
@@ -76,7 +81,9 @@ impl Field {
             // Pixie's Magic and Slime's Vitality, raised to 20, loaded in the game.
             Field::DemonStat(..) => true,
             // Changed, taken away and added, for the Nahobino and demons: all loaded in the game.
+            Field::Skill(SkillHolder::Compendium(_), _) => false,
             Field::Skill(..) => true,
+            Field::CompendiumStat(..) => false,
         }
     }
 
@@ -150,11 +157,25 @@ impl Session {
         for id in (0..items::COUNT).filter(|&id| items::kind(id).editable()) {
             values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
         }
-        let holders = std::iter::once(SkillHolder::Nahobino).chain(
-            save.demons()
-                .into_iter()
-                .map(|d| SkillHolder::Demon(d.slot)),
-        );
+        let holders: Vec<SkillHolder> = std::iter::once(SkillHolder::Nahobino)
+            .chain(
+                save.demons()
+                    .into_iter()
+                    .map(|d| SkillHolder::Demon(d.slot)),
+            )
+            .chain(
+                save.compendium()
+                    .into_iter()
+                    .map(|r| SkillHolder::Compendium(r.id)),
+            )
+            .collect();
+        for r in save.compendium() {
+            for stat in demon::EDITABLE_STATS {
+                if let Some((natural, bonus)) = save.compendium_stat(r.id, stat) {
+                    values.insert(Field::CompendiumStat(r.id, stat), natural + bonus);
+                }
+            }
+        }
         for holder in holders {
             for i in 0..layout::SKILL_SLOTS {
                 if let Some((learn, id)) = save.skill_slot(holder, i) {
@@ -202,6 +223,11 @@ impl Session {
             (Field::Skill(holder, i), _) => {
                 format!("{}: skill {}", self.holder_label(holder), i + 1)
             }
+            (Field::CompendiumStat(id, stat), _) => format!(
+                "{}: {}",
+                self.holder_label(SkillHolder::Compendium(id)),
+                demon::STAT_NAMES[stat]
+            ),
             _ => field.label(),
         }
     }
@@ -241,6 +267,11 @@ impl Session {
         match holder {
             SkillHolder::Nahobino => "Nahobino".to_owned(),
             SkillHolder::Demon(slot) => self.demon_label(slot),
+            SkillHolder::Compendium(id) => format!(
+                "{} in the Compendium",
+                self.demon_name(id)
+                    .map_or_else(|| format!("Demon #{id}"), str::to_owned)
+            ),
         }
     }
 
@@ -264,6 +295,7 @@ impl Session {
                     .find(|d| d.slot == slot)
                     .map_or(0, |d| d.id),
             ),
+            SkillHolder::Compendium(id) => Some(id),
         };
         let held = self.skills(holder);
         game.skills_for(demon)
@@ -395,6 +427,10 @@ impl Session {
                 .save
                 .skill_slot(holder, i)
                 .map_or(0, |(learn, id)| skill_value(learn, id)),
+            Field::CompendiumStat(id, stat) => self
+                .save
+                .compendium_stat(id, stat)
+                .map_or(0, |(natural, bonus)| natural + bonus),
         }
     }
 
@@ -414,6 +450,10 @@ impl Session {
                 natural..=stats::MAX
             }
             Field::Skill(..) => 0..=u64::MAX,
+            Field::CompendiumStat(id, stat) => {
+                let natural = self.save.compendium_stat(id, stat).map_or(0, |(n, _)| n);
+                natural..=stats::MAX
+            }
         }
     }
 
@@ -532,6 +572,9 @@ impl Session {
                 Field::Skill(holder, i) => {
                     let (learn, id) = skill_parts(change.after);
                     save.set_skill_slot(holder, i, learn, id)?
+                }
+                Field::CompendiumStat(id, stat) => {
+                    save.set_compendium_stat(id, stat, change.after)?
                 }
             }
         }

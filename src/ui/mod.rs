@@ -8,6 +8,7 @@
 pub mod backups;
 pub mod browser;
 pub mod changes;
+pub mod compendium;
 pub mod demons;
 pub mod dialogs;
 pub mod game;
@@ -66,16 +67,18 @@ pub enum Tab {
     Nahobino,
     Demons,
     Items,
+    Compendium,
     Backups,
     Info,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 6] = [
+    pub const ALL: [Tab; 7] = [
         Tab::Overview,
         Tab::Nahobino,
         Tab::Demons,
         Tab::Items,
+        Tab::Compendium,
         Tab::Backups,
         Tab::Info,
     ];
@@ -86,6 +89,9 @@ impl Tab {
             Field::Item(_) => Tab::Items,
             Field::DemonStat(..) => Tab::Demons,
             Field::Skill(SkillHolder::Nahobino, _) => Tab::Nahobino,
+            Field::Skill(SkillHolder::Compendium(_), _) | Field::CompendiumStat(..) => {
+                Tab::Compendium
+            }
             Field::Skill(..) => Tab::Demons,
             f if f.is_stat() => Tab::Nahobino,
             _ => Tab::Overview,
@@ -98,6 +104,7 @@ impl Tab {
             Tab::Nahobino => "Nahobino",
             Tab::Demons => "Demons",
             Tab::Items => "Items",
+            Tab::Compendium => "Compendium",
             Tab::Backups => "Backups",
             Tab::Info => "Save info",
         }
@@ -555,6 +562,10 @@ impl EditorApp {
                                         Tab::Items => {
                                             game::notice(ui, &self.game, actions);
                                             items::show(ui, session, actions)
+                                        }
+                                        Tab::Compendium => {
+                                            game::notice(ui, &self.game, actions);
+                                            compendium::show(ui, session, actions)
                                         }
                                         Tab::Backups => backups::show(
                                             ui,

@@ -73,6 +73,7 @@ in each save before it reads anything by offset.
 | `0x3d4a` | Glory, u32 | verified |
 | `0x4c72..0x4ff2` | Item amounts, a byte per item ID | verified |
 | `0x4ff2..0x5372` | A byte per item ID; for essences, new/seen/used bits | inferred |
+| `0x18272` | Demon Compendium: an entry of 224 bytes per demon ID (0 to 394), all zero until registered. See below | checked here |
 | `0x59d52` | Quests: 224 × 26 bytes | inferred |
 | `0x68c5` | Last Leyline Fount; an invalid one sends the game to the title screen | verified |
 | `0x69cf5..0x69cfd` | Vengeance alignment choices, a bit each | verified |
@@ -122,6 +123,13 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   ID). In all 176 lists in 21 saves, skills are packed from the first slot, none twice, and
   every one is allowed by the game's `SkillData` for its holder, the Nahobino's all marked
   learned (1). A skill's name is row `ID − 1` of `SkillName`.
+- A Compendium entry, for the demon ID it is indexed by: natural stats (8 × u16) at `+0x00`,
+  bonuses at `+0x10` (no totals: a summoned demon has natural plus bonuses), skill IDs (8 ×
+  u16, no learn type) at `+0x40`, experience (u32) at `+0x50`, level (u16) at `+0x54`,
+  affinities from `+0x58` (in another order than a demon's record), potentials (i16) at
+  `+0x90`, innate skill (u16) at `+0xc2`. These match the demon in stock in every case looked
+  at. Not understood: a u16 at `+0x20` (up to 1500, when a byte at `+0x28` is 1; not
+  friendship, nor the battle count) and a u16 at `+0x56` (`0x0401` to `0x0701`).
 - `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
 ## The game's own files

@@ -102,8 +102,16 @@ Each is tried in the game before its field is made editable.
    actions and other demons' skills aren't offered. Skills stay packed from the first slot
    with none twice, as in every real save, and new ones are marked learned (1), as the
    Nahobino's all are. A holder's skills revert together, so the list never has a gap.
-6. **Demon Compendium.** Next after skills.
-7. **Miracles.**
+6. **Demon Compendium.** Built, untried. Each registered demon's stats, through its bonuses,
+   and its skills, by the same rules as demons in stock. An entry is at `0x18272 + ID × 224`;
+   its natural stats, bonuses, skills, level, experience, potentials and innate skill match
+   the demon in stock in real saves, and its skills follow the same rules (packed, none twice,
+   all allowed, in 1,073 entries). Registering a demon that isn't, and level or experience,
+   aren't offered: an entry's natural stats come with its level.
+7. **Essences.** Next. Whether each is held (its amount, 0 or 1, in the item table) and
+   whether it has been seen or used (a byte per item ID at `0x4ff2`, bits for new, seen and
+   used), kept consistent.
+8. **Miracles.**
 
 ### Names from the game
 

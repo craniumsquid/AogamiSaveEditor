@@ -157,6 +157,35 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
             }
         }
     }
+    // Each demon in stock is registered in the Compendium as it is.
+    for &(id, level) in spec.demons.iter() {
+        let at = layout::compendium::TABLE + id as usize * layout::compendium::SIZE;
+        for i in 0..7 {
+            let s = level + i as u16;
+            put(
+                &mut plain,
+                at + layout::compendium::NATURAL_STATS + i * 2,
+                &s.to_le_bytes(),
+            );
+        }
+        let skill = 100 + id;
+        put(
+            &mut plain,
+            at + layout::compendium::SKILLS,
+            &skill.to_le_bytes(),
+        );
+        put(
+            &mut plain,
+            at + layout::compendium::EXP,
+            &(level as u32 * 1000).to_le_bytes(),
+        );
+        put(
+            &mut plain,
+            at + layout::compendium::LEVEL,
+            &level.to_le_bytes(),
+        );
+        put(&mut plain, at + 0x56, &0x0501u16.to_le_bytes());
+    }
     put(&mut plain, 0x3d32, &spec.macca.to_le_bytes());
     put(&mut plain, 0x3d4a, &spec.glory.to_le_bytes());
     for &(id, n) in &spec.items {

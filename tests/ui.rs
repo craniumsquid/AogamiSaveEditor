@@ -446,3 +446,34 @@ fn reverting_skills_puts_the_whole_list_back() {
     assert_eq!(session.skills(SkillHolder::Nahobino)[0].1, 0);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn changes_a_compendium_entry() {
+    use aogami::game::SkillHolder;
+    let (dir, mut ui) = app_with_game("compendium");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Compendium");
+    assert!(ui.sees("3 demons registered"));
+    // The first registered, by ID, is Demon 7 at level 25: Strength 27, all natural.
+    assert!(ui.sees("Demon 7"));
+    assert!(ui.sees("Natural 27 · bonuses 0"));
+    for _ in 0..3 {
+        ui.click_nth("+", 0);
+    }
+    assert!(ui.sees("Demon 7 in the Compendium: Strength"));
+    // Its skill, Skill 107, swapped for Skill 6.
+    ui.click("Change…");
+    ui.type_text("skill 6");
+    ui.click_nth("Choose", 0);
+    ui.set_scale(2.0);
+    ui.snapshot("17-compendium");
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.compendium_stat(7, 2), Some((27, 3)));
+    assert_eq!(save.skill_slot(SkillHolder::Compendium(7), 0), Some((0, 6)));
+    // The demon in stock isn't touched.
+    assert_eq!(save.demon_stat(2, 2), Some((27, 0, 27)));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

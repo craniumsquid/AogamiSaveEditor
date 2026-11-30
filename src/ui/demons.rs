@@ -9,7 +9,7 @@ use eframe::egui::{self, Align, Id, Layout, Rounding, Sense, Ui, Vec2};
 
 /// Where the tab keeps which demon is chosen, by its slot in the demon table.
 const CHOSEN: &str = "demon-chosen";
-const LIST_WIDTH: f32 = 250.0;
+pub const LIST_WIDTH: f32 = 250.0;
 
 pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     let demons = session.save().demons();
@@ -48,7 +48,10 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
             ui.set_width(LIST_WIDTH);
             ui.spacing_mut().item_spacing.y = 4.0;
             for d in &demons {
-                if list_row(ui, session, d, d.slot == chosen.slot).clicked() {
+                let title = session.demon_label(d.slot);
+                let line = format!("Lv {} · HP {} · MP {}", d.level, d.stats[0], d.stats[1]);
+                let changed = changed(session, d.slot);
+                if list_row(ui, &title, &line, d.slot == chosen.slot, changed).clicked() {
                     ui.data_mut(|data| data.insert_temp(id, d.slot));
                 }
             }
@@ -70,7 +73,14 @@ fn changed(session: &Session, slot: usize) -> bool {
         .any(|field| session.value(field) != Some(session.original(field)))
 }
 
-fn list_row(ui: &mut Ui, session: &Session, d: &Demon, chosen: bool) -> egui::Response {
+/// A demon in a list to choose from: its name, a line about it, and NEW once changed.
+pub fn list_row(
+    ui: &mut Ui,
+    title: &str,
+    line: &str,
+    chosen: bool,
+    changed: bool,
+) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(Vec2::new(LIST_WIDTH, 52.0), Sense::click());
     if ui.is_rect_visible(rect) {
         let hot = response.hovered();
@@ -81,29 +91,29 @@ fn list_row(ui: &mut Ui, session: &Session, d: &Demon, chosen: bool) -> egui::Re
         } else {
             theme::PANEL
         };
-        let line = if chosen {
+        let outline = if chosen {
             theme::ACCENT_LINE
         } else {
             theme::LINE
         };
         ui.painter()
-            .rect(rect, Rounding::same(6.0), fill, theme::stroke(1.0, line));
+            .rect(rect, Rounding::same(6.0), fill, theme::stroke(1.0, outline));
         let left = rect.left() + 14.0;
         ui.painter().text(
             egui::pos2(left, rect.top() + 17.0),
             egui::Align2::LEFT_CENTER,
-            session.demon_label(d.slot),
+            title,
             theme::semibold(16.0),
             theme::TEXT,
         );
         ui.painter().text(
             egui::pos2(left, rect.top() + 36.0),
             egui::Align2::LEFT_CENTER,
-            format!("Lv {} · HP {} · MP {}", d.level, d.stats[0], d.stats[1]),
+            line,
             theme::body(13.0),
             theme::MUTED,
         );
-        if changed(session, d.slot) {
+        if changed {
             ui.painter().text(
                 egui::pos2(rect.right() - 12.0, rect.center().y),
                 egui::Align2::RIGHT_CENTER,

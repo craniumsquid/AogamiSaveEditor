@@ -254,6 +254,25 @@ pub mod demon {
 pub const NAHOBINO_SKILLS: usize = 0xa38;
 pub const SKILL_SLOTS: usize = 8;
 
+/// The Demon Compendium: an entry per demon ID, at `TABLE + id * SIZE`, all zero until the
+/// demon is registered. Summoning from the Compendium gives the demon as its entry has it.
+pub mod compendium {
+    pub const TABLE: usize = 0x18272;
+    pub const SIZE: usize = 0xe0;
+    /// Demon IDs 0 to 394; Eisheth, 394, is the last that can be registered.
+    pub const COUNT: usize = 395;
+    /// 8 × u16, as in a demon's record: HP, MP, Strength, Vitality, Magic, Agility, Luck.
+    pub const NATURAL_STATS: usize = 0x00;
+    /// 8 × u16. An entry has no totals: a demon summoned from it has natural plus bonuses.
+    pub const BONUS_STATS: usize = 0x10;
+    /// 8 × u16 skill IDs, without how each was learned.
+    pub const SKILLS: usize = 0x40;
+    pub const EXP: usize = 0x50;
+    pub const LEVEL: usize = 0x54;
+    pub const POTENTIALS: usize = 0x90;
+    pub const INNATE: usize = 0xc2;
+}
+
 /// After the demon table: which demons are in the party menu and summoned.
 pub const PARTY_ORDER: usize = 0x3d10;
 pub const SUMMONED: usize = 0x3d2e;
@@ -369,6 +388,12 @@ pub fn describe(offset: usize) -> String {
     if (items::METADATA..items::METADATA + items::COUNT).contains(&offset) {
         return format!("item #{} metadata", offset - items::METADATA);
     }
+    let entries = compendium::TABLE..compendium::TABLE + compendium::SIZE * compendium::COUNT;
+    if entries.contains(&offset) {
+        let id = (offset - compendium::TABLE) / compendium::SIZE;
+        let inner = (offset - compendium::TABLE) % compendium::SIZE;
+        return format!("compendium #{id} +{inner:#x}");
+    }
     let quests = quests::TABLE..quests::TABLE + quests::SIZE * quests::COUNT;
     if quests.contains(&offset) {
         let q = (offset - quests::TABLE) / quests::SIZE;
@@ -398,4 +423,6 @@ mod tests {
     const _: () = assert!(demon::TABLE + demon::SIZE * demon::COUNT == PARTY_ORDER);
     const _: () = assert!(items::METADATA + items::COUNT <= quests::TABLE);
     const _: () = assert!(FIELDS[0].offset >= PAYLOAD_AT);
+    const _: () =
+        assert!(compendium::TABLE + compendium::SIZE * compendium::COUNT <= quests::TABLE);
 }
