@@ -75,7 +75,8 @@ impl Field {
             Field::Item(_) => true,
             // Pixie's Magic and Slime's Vitality, raised to 20, loaded in the game.
             Field::DemonStat(..) => true,
-            Field::Skill(..) => false,
+            // Changed, taken away and added, for the Nahobino and demons: all loaded in the game.
+            Field::Skill(..) => true,
         }
     }
 

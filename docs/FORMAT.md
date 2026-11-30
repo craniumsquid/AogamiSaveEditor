@@ -154,3 +154,4 @@ them; and no amount in 21 real saves is over its item's limit.
 | Nahobino stats, raised by the app through the bonuses (`0x99c`–`0x9a4`, with the totals) | Loaded with the new stats |
 | An item's amount changed, and an item not held added, by the app | Loaded with both |
 | Demon stats raised by the app through the bonuses: Pixie's Magic and Slime's Vitality to 20 | Loaded with both |
+| Skills, by the app: a demon's skill swapped, one taken away (the rest moved up), one added to an empty slot, and one given to the Nahobino | Each shown in its menu and usable |

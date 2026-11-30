@@ -96,7 +96,7 @@ Each is tried in the game before its field is made editable.
    bonuses as for the Nahobino, which keeps each total equal to natural plus bonuses as the
    game expects (it resets demons' stats that aren't). HP and MP stay read only: in real saves
    a passive skill raises them past natural plus bonuses (+30% MP on one demon).
-5. **Skills**, the Nahobino's and the demons'. Built, untried. Each can be changed, taken
+5. **Skills**, the Nahobino's and the demons'. Built, and tried in the game. Each can be changed, taken
    away or added, from the skills the game's `SkillData` lets that holder have: shared skills,
    plus the Nahobino's own for the Nahobino, or a demon's own for that demon. Enemies'
    actions and other demons' skills aren't offered. Skills stay packed from the first slot

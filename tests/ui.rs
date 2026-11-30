@@ -211,8 +211,8 @@ fn raises_a_stat_through_its_bonuses() {
     ui.click("Nahobino");
     assert_eq!(ui.app.tab(), Tab::Nahobino);
     assert!(ui.sees("Natural 20 · bonuses 0 · up to 999"));
-    // Tried in the game, so not marked: the one mark is on the skills, below.
-    assert_eq!(ui.find_all("UNTRIED").len(), 1);
+    // Tried in the game, so not marked.
+    assert!(!ui.sees("UNTRIED"));
     // Strength is the first stat: up five.
     for _ in 0..5 {
         ui.click_nth("+", 0);
@@ -341,8 +341,8 @@ fn raises_a_demons_stat_through_its_bonuses() {
     // The first demon, Demon 115 at level 22, is chosen; its Strength is 24, all natural.
     assert!(ui.sees("Demon 115"));
     assert!(ui.sees("Natural 24 · bonuses 0"));
-    // Tried in the game, so not marked: the one mark is on the skills, below.
-    assert_eq!(ui.find_all("UNTRIED").len(), 1);
+    // Tried in the game, so not marked.
+    assert!(!ui.sees("UNTRIED"));
     for _ in 0..6 {
         ui.click_nth("+", 0);
     }
