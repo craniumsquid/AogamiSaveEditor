@@ -140,6 +140,9 @@ fn confirm_write(
         for change in session.changes() {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(change.field.label()).font(theme::semibold(15.0)));
+                if !change.field.tried() {
+                    widgets::untried(ui);
+                }
                 ui.label(egui::RichText::new(widgets::grouped(change.before)).color(theme::MUTED));
                 ui.label(egui::RichText::new("➡").color(theme::MUTED));
                 ui.label(
@@ -149,6 +152,15 @@ fn confirm_write(
                 );
             });
         }
+    }
+    if session.is_some_and(|s| s.changes().iter().any(|c| !c.field.tried())) {
+        text(
+            ui,
+            "Changes marked UNTRIED haven't been loaded in the game yet. Load the slot to \
+             check them; if it doesn't load, or shows the wrong values, restore the backup \
+             from the Backups tab.",
+            theme::LAVENDER,
+        );
     }
     text(
         ui,
@@ -162,7 +174,7 @@ fn confirm_write(
         ui,
         "Close the game before writing: it reads the load screen once, when it starts, and \
          could save over the slot.",
-        theme::CORAL,
+        theme::ACCENT,
     );
     if let Some(error) = error {
         error_box(ui, error);
@@ -204,7 +216,7 @@ fn confirm_restore(
             theme::CHANGED,
         );
     }
-    text(ui, "Close the game before restoring.", theme::CORAL);
+    text(ui, "Close the game before restoring.", theme::ACCENT);
     buttons(ui, |ui| {
         if widgets::button(ui, "Restore", Kind::Primary).clicked() {
             actions.push(Action::Restore(backup.to_owned()));

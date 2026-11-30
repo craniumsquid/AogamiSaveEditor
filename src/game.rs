@@ -170,6 +170,14 @@ impl GameSave {
         if value > max {
             bail!("{} holds at most {max}", f.key);
         }
+        if layout::stats::TOTALS.contains(&f.key) {
+            // A stat is natural plus bonuses: the bonuses take the difference, as a Balm's do.
+            let natural = self.uint(f.offset - layout::stats::NATURAL_BACK, 2);
+            if value < natural {
+                bail!("{} can't be less than its natural {natural}", f.key);
+            }
+            self.put_uint(f.offset - layout::stats::BONUS_BACK, 2, value - natural);
+        }
         self.put_uint(f.offset, f.ty.size(), value);
         Ok(())
     }
@@ -200,6 +208,18 @@ impl GameSave {
                 })
             })
             .collect()
+    }
+
+    /// A stat's natural part: its level's value plus the points assigned.
+    pub fn natural(&self, key: &str) -> u64 {
+        let f = layout::field_named(key).expect("a known stat");
+        self.uint(f.offset - layout::stats::NATURAL_BACK, 2)
+    }
+
+    /// A stat's bonuses, from Balms.
+    pub fn bonus(&self, key: &str) -> u64 {
+        let f = layout::field_named(key).expect("a known stat");
+        self.uint(f.offset - layout::stats::BONUS_BACK, 2)
     }
 
     /// How many of an item the save holds.

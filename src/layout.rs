@@ -148,13 +148,17 @@ pub const FIELDS: &[FieldDef] = &[
     field("ma_bonus", "Magic (bonuses)", 0x9a0, Ty::U16, Verified, false, ""),
     field("ag_bonus", "Agility (bonuses)", 0x9a2, Ty::U16, Verified, false, ""),
     field("lu_bonus", "Luck (bonuses)", 0x9a4, Ty::U16, Verified, false, ""),
-    field("hp_max", "HP (current maximum)", 0x9a8, Ty::U16, Verified, false, ""),
-    field("mp_max", "MP (current maximum)", 0x9aa, Ty::U16, Verified, false, ""),
-    field("st", "Strength", 0x9ac, Ty::U16, Verified, false, ""),
-    field("vi", "Vitality", 0x9ae, Ty::U16, Verified, false, ""),
-    field("ma", "Magic", 0x9b0, Ty::U16, Verified, false, ""),
-    field("ag", "Agility", 0x9b2, Ty::U16, Verified, false, ""),
-    field("lu", "Luck", 0x9b4, Ty::U16, Verified, false, ""),
+    field("hp_max", "Max HP", 0x9a8, Ty::U16, Verified, false,
+        "More than natural plus bonuses from level 24 on (+30, later up to +103), probably from \
+         Miracles; read only until that is understood."),
+    field("mp_max", "Max MP", 0x9aa, Ty::U16, Verified, false, ""),
+    field("st", "Strength", 0x9ac, Ty::U16, Verified, true,
+        "Natural plus bonuses, in every real save. Changing it changes the bonuses, as a Balm \
+         does."),
+    field("vi", "Vitality", 0x9ae, Ty::U16, Verified, true, ""),
+    field("ma", "Magic", 0x9b0, Ty::U16, Verified, true, ""),
+    field("ag", "Agility", 0x9b2, Ty::U16, Verified, true, ""),
+    field("lu", "Luck", 0x9b4, Ty::U16, Verified, true, ""),
     field("hp", "HP", 0x9bc, Ty::U16, Verified, false,
         "Current HP. The game restores or clamps it."),
     field("mp", "MP", 0x9be, Ty::U16, Verified, false, ""),
@@ -238,10 +242,65 @@ pub mod demon {
 pub const PARTY_ORDER: usize = 0x3d10;
 pub const SUMMONED: usize = 0x3d2e;
 
+/// The Nahobino's stats that are natural plus bonuses: each total's key, and where its
+/// natural part and bonus part are, as offsets back from the total.
+pub mod stats {
+    pub const TOTALS: [&str; 5] = ["st", "vi", "ma", "ag", "lu"];
+    /// The total is `NATURAL_BACK` bytes after the natural part and `BONUS_BACK` after the bonus.
+    pub const NATURAL_BACK: usize = 0x20;
+    pub const BONUS_BACK: usize = 0x10;
+    /// The most the editor lets a stat be. The game's own cap hasn't been checked.
+    pub const MAX: u64 = 999;
+}
+
 /// Items: one byte per item ID, the amount held.
 pub mod items {
     pub const TABLE: usize = 0x4c72;
     pub const COUNT: usize = 0x380;
+
+    /// What kind of item an ID is. The ranges come from the game's item table, as Kadishutu
+    /// published them.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Kind {
+        Consumable,
+        /// At most one; a second byte marks it new, seen or used.
+        Essence,
+        Relic,
+        KeyItem,
+        Unused,
+    }
+
+    pub fn kind(id: usize) -> Kind {
+        match id {
+            1..=220 => Kind::Consumable,
+            221..=615 => Kind::Essence,
+            616..=655 | 856..=895 => Kind::Relic,
+            656..=855 => Kind::KeyItem,
+            _ => Kind::Unused,
+        }
+    }
+
+    impl Kind {
+        pub fn label(self) -> &'static str {
+            match self {
+                Kind::Consumable => "Consumable",
+                Kind::Essence => "Essence",
+                Kind::Relic => "Relic",
+                Kind::KeyItem => "Key item",
+                Kind::Unused => "Unused",
+            }
+        }
+
+        /// Whether the editor offers to change how many are held. Essences have a second
+        /// byte to keep in step, and key items tie into the story.
+        pub fn editable(self) -> bool {
+            matches!(self, Kind::Consumable | Kind::Relic)
+        }
+    }
+
+    /// The most the editor lets an amount be. Each item has its own limit in the game, from
+    /// 1 to 99, which the editor doesn't know yet.
+    pub const MAX: u64 = 99;
     /// A byte per item ID after the amounts. For essences it marks them new, seen or used;
     /// for other items it isn't understood.
     pub const METADATA: usize = TABLE + COUNT;

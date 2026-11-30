@@ -10,8 +10,8 @@ use eframe::egui::{Key, Modifiers};
 use support::{sample_saves, temp_dir, Harness, USER};
 
 const WINDOW: [f32; 2] = [1360.0, 860.0];
-const MACCA: Field = Field("macca");
-const GLORY: Field = Field("glory");
+const MACCA: Field = Field::Value("macca");
+const GLORY: Field = Field::Value("glory");
 
 /// The app showing a sample saves folder, with backups kept beside it.
 fn app(tag: &str) -> (std::path::PathBuf, Harness) {
@@ -200,5 +200,62 @@ fn a_dropped_slot_opens() {
     ui.drop_file(&dir.join("saves").join(USER).join("GameSave20.sav"));
     let session = ui.app.session().expect("the dropped slot opens");
     assert_eq!(session.summary().canon, "Canon of Vengeance");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn raises_a_stat_through_its_bonuses() {
+    let (dir, mut ui) = app("stats");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Nahobino");
+    assert_eq!(ui.app.tab(), Tab::Nahobino);
+    assert!(ui.sees("Natural 20 · bonuses 0 · up to 999"));
+    assert!(ui.sees("UNTRIED"));
+    // Strength is the first stat: up five.
+    for _ in 0..5 {
+        ui.click_nth("+", 0);
+    }
+    assert_eq!(
+        ui.app.session().unwrap().value(Field::Value("st")),
+        Some(25)
+    );
+    assert!(ui.sees("Natural 20 · bonuses 5 · up to 999"));
+    ui.set_scale(2.0);
+    ui.snapshot("09-nahobino");
+    ui.click("Write to Slot 07…");
+    assert!(ui.sees("haven't been loaded in the game yet"));
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.int("st"), 25);
+    assert_eq!(save.natural("st"), 20);
+    assert_eq!(save.bonus("st"), 5);
+    // Nothing else moved.
+    assert_eq!(save.int("vi"), 18);
+    assert_eq!(save.bonus("vi"), 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn changes_how_many_of_an_item_is_held() {
+    let (dir, mut ui) = app("items");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Items");
+    assert!(ui.sees("CONSUMABLES (3)"));
+    assert!(ui.sees("Item #1"));
+    // The first item, #1, holds 12: up one, then all the way down.
+    ui.click_nth("+", 0);
+    assert_eq!(ui.app.session().unwrap().value(Field::Item(1)), Some(13));
+    ui.click_nth("Max", 1);
+    assert_eq!(ui.app.session().unwrap().value(Field::Item(2)), Some(99));
+    ui.set_scale(2.0);
+    ui.snapshot("10-items");
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.item(1), Some(13));
+    assert_eq!(save.item(2), Some(99));
+    assert_eq!(save.item(40), Some(1));
     std::fs::remove_dir_all(&dir).unwrap();
 }

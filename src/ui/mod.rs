@@ -12,6 +12,7 @@ pub mod demons;
 pub mod dialogs;
 pub mod info;
 pub mod items;
+pub mod nahobino;
 pub mod overview;
 pub mod theme;
 pub mod toast;
@@ -57,6 +58,7 @@ pub struct Options {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab {
     Overview,
+    Nahobino,
     Demons,
     Items,
     Backups,
@@ -64,8 +66,9 @@ pub enum Tab {
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [
+    pub const ALL: [Tab; 6] = [
         Tab::Overview,
+        Tab::Nahobino,
         Tab::Demons,
         Tab::Items,
         Tab::Backups,
@@ -73,13 +76,18 @@ impl Tab {
     ];
 
     /// The tab a field is edited on.
-    pub fn of(_field: Field) -> Tab {
-        Tab::Overview
+    pub fn of(field: Field) -> Tab {
+        match field {
+            Field::Item(_) => Tab::Items,
+            f if f.is_stat() => Tab::Nahobino,
+            _ => Tab::Overview,
+        }
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::Overview => "Overview",
+            Tab::Nahobino => "Nahobino",
             Tab::Demons => "Demons",
             Tab::Items => "Items",
             Tab::Backups => "Backups",
@@ -489,8 +497,9 @@ impl EditorApp {
                                     })
                                     .show(ui, |ui| match self.tab {
                                         Tab::Overview => overview::show(ui, session, actions),
+                                        Tab::Nahobino => nahobino::show(ui, session, actions),
                                         Tab::Demons => demons::show(ui, session),
-                                        Tab::Items => items::show(ui, session),
+                                        Tab::Items => items::show(ui, session, actions),
                                         Tab::Backups => backups::show(
                                             ui,
                                             session,

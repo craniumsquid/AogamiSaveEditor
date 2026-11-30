@@ -11,7 +11,12 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     ui.horizontal(|ui| {
         ui.label(theme::heading("Changes", 24.0));
         if !changes.is_empty() {
-            widgets::badge(ui, &changes.len().to_string(), theme::TEXT, theme::CHANGED);
+            widgets::badge(
+                ui,
+                &changes.len().to_string(),
+                theme::ON_ACCENT,
+                theme::CHANGED,
+            );
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if widgets::button(ui, "Revert all", Kind::Quiet).clicked() {
                     actions.push(Action::RevertAll);
@@ -69,10 +74,15 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                                 ui.horizontal(|ui| {
                                     ui.vertical(|ui| {
                                         ui.spacing_mut().item_spacing.y = 2.0;
-                                        ui.label(
-                                            egui::RichText::new(change.field.label())
-                                                .font(theme::semibold(14.5)),
-                                        );
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                egui::RichText::new(change.field.label())
+                                                    .font(theme::semibold(14.5)),
+                                            );
+                                            if !change.field.tried() {
+                                                widgets::untried(ui);
+                                            }
+                                        });
                                         ui.horizontal(|ui| {
                                             ui.spacing_mut().item_spacing.x = 6.0;
                                             ui.label(

@@ -1,17 +1,19 @@
 //! A slot open for editing: the values that can be changed, what has been changed, undo and
 //! redo, and writing the result back over the slot.
 //!
-//! Only fields that have been tried in the game ([`layout::TRIED`]) are offered. Nothing is
-//! written until [`Session::write`], which goes through [`crate::write::overwrite_slot`]:
-//! a backup first, then the slot, then a check.
+//! A value is offered when it is marked editable. Those tried in the game ([`layout::TRIED`])
+//! are plain; the others are offered marked as untried, so they can be tried from the app.
+//! Nothing is written until [`Session::write`], which goes through
+//! [`crate::write::overwrite_slot`]: a backup first, then the slot, then a check.
 
 use crate::container;
 use crate::game::GameSave;
-use crate::layout::{self, FieldDef};
+use crate::layout::{self, items, stats, FieldDef};
 use crate::slots::Summary;
 use crate::write;
 use anyhow::{bail, Context, Result};
 use std::collections::BTreeMap;
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 /// Edits to one field closer together than this, in seconds, are one step for undo.
@@ -21,30 +23,49 @@ const MERGE: f64 = 1.0;
 /// and seven digits is what its menus have room for.
 pub const MAX_AMOUNT: u64 = 9_999_999;
 
-/// A value the editor offers, named by its key in [`layout::FIELDS`].
+/// Something the editor can change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Field(pub &'static str);
+pub enum Field {
+    /// A single value, by its key in [`layout::FIELDS`].
+    Value(&'static str),
+    /// How many of an item, by its ID.
+    Item(usize),
+}
 
 impl Field {
-    pub fn def(self) -> &'static FieldDef {
-        layout::field_named(self.0).expect("a field the editor offers is in the layout")
+    pub fn def(self) -> Option<&'static FieldDef> {
+        match self {
+            Field::Value(key) => layout::field_named(key),
+            Field::Item(_) => None,
+        }
     }
 
-    pub fn label(self) -> &'static str {
-        self.def().label
+    pub fn label(self) -> String {
+        match self {
+            Field::Value(key) => layout::field_named(key).map_or(key, |f| f.label).to_owned(),
+            Field::Item(id) => format!("Item #{id}"),
+        }
     }
 
-    pub fn max(self) -> u64 {
-        MAX_AMOUNT.min(self.def().ty.max().unwrap_or(0))
+    /// Whether a change to it has loaded in the game with the new value.
+    pub fn tried(self) -> bool {
+        match self {
+            Field::Value(key) => layout::tried(key),
+            Field::Item(_) => false,
+        }
+    }
+
+    pub fn is_stat(self) -> bool {
+        matches!(self, Field::Value(key) if stats::TOTALS.contains(&key))
     }
 }
 
-/// The fields the editor offers: editable, and tried in the game.
-pub fn fields() -> Vec<Field> {
+/// The single values the editor offers, in the layout's order.
+pub fn value_fields() -> Vec<Field> {
     layout::FIELDS
         .iter()
-        .filter(|f| f.editable && layout::tried(f.key))
-        .map(|f| Field(f.key))
+        .filter(|f| f.editable)
+        .map(|f| Field::Value(f.key))
         .collect()
 }
 
@@ -91,7 +112,16 @@ impl Session {
             );
         }
         let summary = Summary::of(&save)?;
-        let values = fields().into_iter().map(|f| (f, save.int(f.0))).collect();
+        let mut values: BTreeMap<Field, u64> = value_fields()
+            .into_iter()
+            .map(|f| match f {
+                Field::Value(key) => (f, save.int(key)),
+                Field::Item(_) => unreachable!(),
+            })
+            .collect();
+        for id in (0..items::COUNT).filter(|&id| items::kind(id).editable()) {
+            values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
+        }
         Ok(Session {
             slot: slot.to_owned(),
             opened,
@@ -127,7 +157,24 @@ impl Session {
 
     /// The value as the slot holds it.
     pub fn original(&self, field: Field) -> u64 {
-        self.save.int(field.0)
+        match field {
+            Field::Value(key) => self.save.int(key),
+            Field::Item(id) => self.save.item(id).unwrap_or(0) as u64,
+        }
+    }
+
+    /// What a field may be set to.
+    pub fn range(&self, field: Field) -> RangeInclusive<u64> {
+        match field {
+            Field::Value(key) if field.is_stat() => self.save.natural(key)..=stats::MAX,
+            Field::Value(key) => {
+                let max = layout::field_named(key)
+                    .and_then(|f| f.ty.max())
+                    .unwrap_or(0);
+                0..=MAX_AMOUNT.min(max)
+            }
+            Field::Item(_) => 0..=items::MAX,
+        }
     }
 
     pub fn changes(&self) -> Vec<Change> {
@@ -183,13 +230,17 @@ impl Session {
         let Some(&now) = self.values.get(&field) else {
             return;
         };
-        let value = value.min(field.max());
+        let range = self.range(field);
+        let value = value.clamp(*range.start(), *range.end());
         self.record(vec![(field, now, value)], time);
     }
 
     pub fn revert(&mut self, field: Field, time: f64) {
+        let Some(&now) = self.values.get(&field) else {
+            return;
+        };
         let original = self.original(field);
-        self.set(field, original, time);
+        self.record(vec![(field, now, original)], time);
         // A revert is a step of its own, never merged into the edit before it.
         if let Some(step) = self.undo.last_mut() {
             step.at = f64::NEG_INFINITY;
@@ -231,7 +282,13 @@ impl Session {
     fn edited(&self) -> Result<GameSave> {
         let mut save = self.save.clone();
         for change in self.changes() {
-            save.set(change.field.def(), change.after)?;
+            match change.field {
+                Field::Value(key) => {
+                    let def = layout::field_named(key).context("an unknown field")?;
+                    save.set(def, change.after)?;
+                }
+                Field::Item(id) => save.set_item(id, change.after.min(255) as u8)?,
+            }
         }
         Ok(save)
     }

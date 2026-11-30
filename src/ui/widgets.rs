@@ -171,6 +171,14 @@ pub fn badge(ui: &mut Ui, text: &str, color: Color32, fill: Color32) -> Response
     response
 }
 
+/// The mark on a value that hasn't been loaded in the game after being changed.
+pub fn untried(ui: &mut Ui) -> Response {
+    badge(ui, "UNTRIED", theme::LAVENDER, theme::SUNKEN).on_hover_text(
+        "Not yet loaded in the game after being changed. Load the slot to check; its backup \
+         is kept.",
+    )
+}
+
 /// Paints a badge at a fixed place, over a picture.
 pub fn badge_at(ui: &Ui, pos: egui::Pos2, text: &str, color: Color32, fill: Color32) {
     let font = theme::bold(11.0);

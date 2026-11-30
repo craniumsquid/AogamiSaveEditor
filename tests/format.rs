@@ -227,3 +227,22 @@ fn a_save_of_another_size_is_refused() {
     let save = GameSave::from_plain(plain).unwrap();
     assert!(save.check_layout().is_err());
 }
+
+#[test]
+fn a_stat_changes_through_its_bonuses() {
+    let mut save = GameSave::from_file_bytes(&sample::game_save(&Spec::default())).unwrap();
+    let st = field_named("st").unwrap();
+    assert_eq!(
+        (save.natural("st"), save.bonus("st"), save.int("st")),
+        (20, 0, 20)
+    );
+    save.set(st, 31).unwrap();
+    assert_eq!(
+        (save.natural("st"), save.bonus("st"), save.int("st")),
+        (20, 11, 31)
+    );
+    // Below its natural value is refused.
+    assert!(save.set(st, 19).is_err());
+    // Max HP isn't natural plus bonuses in real saves, so it is left alone.
+    assert!(save.set(field_named("hp_max").unwrap(), 500).is_err());
+}

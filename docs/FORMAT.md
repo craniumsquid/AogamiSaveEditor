@@ -105,6 +105,10 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
 - `0x9c0` is 38,890 at level 67 and 9,722 at level 74: not the total experience. Probably
   experience within the current level.
 - The save time at `0x4f4` is the local time of the computer that saved.
+- Strength, Vitality, Magic, Agility and Luck at `0x9ac`–`0x9b4` are always the natural value
+  (`0x98c`–`0x994`) plus the bonuses (`0x99c`–`0x9a4`), in all 21 saves. Max HP and MP at
+  `0x9a8` and `0x9aa` are not: they are 30 more from level 24, and up to 103 more later (MP up
+  to 89 more), probably from Miracles, which the save keeps elsewhere.
 - `0x53a` is `1` in every Creation save and `2` in the Vengeance save: it is the canon.
   `0x69ca2`, published as splitting the same way, is `0xf0` in the Vengeance save but goes
   from `0x28` to `0x2f` within Creation, so it is story progress, not the canon.
@@ -119,3 +123,4 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
 | --- | --- |
 | Macca, `0x3d32`: 360 to 500,000, in a slot at level 4 (Creation, Normal), written by `aogami-cli set` | Loaded with 500,000 Macca |
 | Glory, `0x3d4a`: 105 to 9,999, and Macca 9,739 to 100,000, in a slot at level 24 (Creation, Normal) | Loaded with both |
+| Macca and Glory, written by the app to slot 11 (level 33, Creation, Normal) | Loaded with both |

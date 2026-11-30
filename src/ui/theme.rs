@@ -6,9 +6,9 @@ use eframe::egui::{
 };
 
 // The palette follows the game's own menus: near-black screens under a charcoal side panel,
-// white bold type, the warm yellow of the MONEY and GLORY labels for anything that invites a
-// click, and the red of the menus' NEW tags for what has been changed. Warnings take the
-// ember orange of the menu's background, and things that are fine the green of an HP bar.
+// white bold type, and the warm yellow of the MONEY and GLORY labels for anything that
+// invites a click. What has been changed takes the ember orange of the menu's background;
+// red is kept for errors, and things that are fine take the green of an HP bar.
 
 // Surfaces, darkest first.
 pub const SUNKEN: Color32 = Color32::from_rgb(6, 6, 6);
@@ -36,14 +36,14 @@ pub const ACCENT: Color32 = Color32::from_rgb(238, 208, 70);
 pub const ACCENT_HOVER: Color32 = Color32::from_rgb(252, 228, 120);
 pub const ACCENT_BG: Color32 = Color32::from_rgb(54, 46, 14);
 pub const ACCENT_LINE: Color32 = Color32::from_rgb(140, 118, 40);
-/// Anything changed and not yet written: the red of the menus' NEW.
-pub const CHANGED: Color32 = Color32::from_rgb(242, 72, 78);
-pub const CHANGED_BG: Color32 = Color32::from_rgb(58, 18, 20);
-pub const CHANGED_LINE: Color32 = Color32::from_rgb(150, 44, 50);
-/// Warnings and things that cannot be done: embers.
-pub const CORAL: Color32 = Color32::from_rgb(255, 148, 64);
-pub const CORAL_BG: Color32 = Color32::from_rgb(58, 30, 12);
-pub const CORAL_LINE: Color32 = Color32::from_rgb(140, 76, 30);
+/// Anything changed and not yet written: embers.
+pub const CHANGED: Color32 = Color32::from_rgb(255, 148, 64);
+pub const CHANGED_BG: Color32 = Color32::from_rgb(58, 30, 12);
+pub const CHANGED_LINE: Color32 = Color32::from_rgb(150, 80, 32);
+/// Errors and things that cannot be done: red.
+pub const CORAL: Color32 = Color32::from_rgb(240, 74, 80);
+pub const CORAL_BG: Color32 = Color32::from_rgb(58, 18, 20);
+pub const CORAL_LINE: Color32 = Color32::from_rgb(150, 44, 50);
 /// Things that are fine: an HP bar.
 pub const FINE: Color32 = Color32::from_rgb(150, 222, 64);
 /// The lavender of the menu's Demon Stock label, for quieter labels.

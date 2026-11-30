@@ -25,9 +25,10 @@ the original: it replaces the slot. That makes the backup the safety net:
 - Every change is listed and reverts exactly.
 - A save opened and written without changes comes out byte for byte the same. Every later
   feature depends on this.
-- The app offers a field only once a change to it has loaded in the game with the new value
-  (`layout::TRIED`). The command-line tool can change any field marked editable, to try it,
-  and says when one hasn't been tried.
+- A field that has loaded in the game after being changed is listed in `layout::TRIED`.
+  Editable fields not yet tried are offered too, so they can be tried from the app, but each
+  is marked UNTRIED wherever it appears, and the write dialog says how to undo them. The
+  command-line tool says the same.
 
 ## Build order
 
@@ -81,16 +82,20 @@ Built, and its tests click through every part of it; not yet run on Windows.
 
 Each is tried in the game before its field is made editable.
 
-1. **Macca and Glory.** Both tried in the game.
-2. **Items**: amounts. Item names come from the game's own files on the player's computer
-   (see below); until then, IDs. Essences have a second byte, their new/seen/used mark, to
-   keep consistent with the amount.
-3. **Nahobino**: unassigned stat points. Level and experience are better raised with the
-   game's own items (Gospels, Grimoires, Balms), which item editing covers; changing level
-   directly leaves the stats at the old level's.
-4. **Demons**: skills, then stats (natural plus bonuses must equal current, or the game
-   resets them).
-5. **Miracles.**
+1. **Macca and Glory.** Built, and tried in the game, from the command-line tool and from
+   the app.
+2. **Nahobino stats.** Built, untried. Strength, Vitality, Magic, Agility and Luck: a change
+   goes into the bonuses, as a Balm's does, so a stat can't go below its natural value. Max
+   HP and MP hold something more than natural plus bonuses (see `docs/FORMAT.md`) and stay
+   read only until that is found. Level and experience are better raised with the game's own
+   Gospels and Grimoires.
+3. **Items.** Amounts of consumables and relics already held: built, untried, by number. Up to
+   99; the game's own limit for each item isn't known to the app. Adding an item that isn't
+   held, and anything by name, waits for the names (below). Essences have a second byte,
+   their new/seen/used mark, and key items tie into the story, so both stay read only.
+4. **Demons**: stats (natural plus bonuses must equal current, or the game resets them).
+5. **Skills**, the Nahobino's and the demons'.
+6. **Miracles.**
 
 ### Names from the game
 
