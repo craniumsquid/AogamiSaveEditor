@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon/icon.png" width="128" alt=""></p>
+
 # Aogami Save Editor
 
 A save editor for **Shin Megami Tensei V: Vengeance** on PC (Steam), for Windows, Linux and

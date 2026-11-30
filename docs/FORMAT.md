@@ -110,4 +110,4 @@ One player's 20 slots (levels 4 to 74, 31 minutes to 21 hours of play, Normal, a
 
 | Change | Result |
 | --- | --- |
-| (none yet) | |
+| Macca, `0x3d32`: 360 to 500,000, in a slot at level 4 (Creation, Normal), written by `aogami-cli set` | Loaded with 500,000 Macca |

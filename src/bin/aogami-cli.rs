@@ -297,6 +297,7 @@ fn set(args: &[String]) -> Result<()> {
     if !save.hash_ok() {
         bail!("this slot's hash doesn't match its contents; it was left alone");
     }
+    let mut untried = Vec::new();
     for edit in &edits {
         let (key, value) = edit
             .split_once('=')
@@ -313,16 +314,28 @@ fn set(args: &[String]) -> Result<()> {
             let before = save.item(id).unwrap_or(0);
             save.set_item(id, amount)?;
             println!("item #{id}: {before} -> {amount}");
+            untried.push("item amounts".to_owned());
         } else {
             let f = layout::field_named(key).with_context(|| format!("no field {key:?}"))?;
             let before = save.get(f);
             save.set(f, value)?;
             println!("{key}: {before} -> {value}");
+            if !layout::tried(key) {
+                untried.push(key.to_owned());
+            }
         }
     }
     let backup = write::overwrite_slot(&slot, &opened, &save.plain, &backups)?;
     println!("Written over {}.", slot.display());
     println!("The slot as it was is backed up at {}.", backup.display());
+    untried.dedup();
+    if !untried.is_empty() {
+        println!(
+            "Not yet tried in the game: {}. Load the slot to check, and restore the backup \
+             if it doesn't load.",
+            untried.join(", ")
+        );
+    }
     Ok(())
 }
 

@@ -25,8 +25,9 @@ the original: it replaces the slot. That makes the backup the safety net:
 - Every change is listed and reverts exactly.
 - A save opened and written without changes comes out byte for byte the same. Every later
   feature depends on this.
-- Only fields marked editable can be changed. A field is made editable once a change to it
-  has loaded in the game with the new value.
+- The app offers a field only once a change to it has loaded in the game with the new value
+  (`layout::TRIED`). The command-line tool can change any field marked editable, to try it,
+  and says when one hasn't been tried.
 
 ## Build order
 
@@ -49,8 +50,8 @@ To finish Phase 0:
 1. ~~Run the checks on real saves.~~ Done on one player's 20 slots and both settings files.
    Still to check: a Canon of Vengeance save (all 20 read as canon 1, Creation, if `0x53a`
    means what the notes say), Hard and Safety difficulty, and New Game+.
-2. Change Macca with `aogami-cli set`, load the slot in the game, and see the new amount. That
-   is the first edit tried in the game, and it proves the whole write path.
+2. ~~Change Macca with `aogami-cli set` and load the slot in the game.~~ Done: the slot
+   loaded with the new amount, which proves the whole write path.
 3. Find out whether Steam Cloud keeps a slot written while the game is closed. The folder is
    under Steam Auto-Cloud (`steam_autocloud.vdf`), which compares the local files with the
    cloud's when the game starts; the expectation is that Steam uploads the changed slot, or
@@ -117,5 +118,5 @@ saves, from level 4 to 74 and 31 minutes to 21 hours of play, `SysSave.sav` and
   total experience.
 - A copy of a real slot with Macca changed by `aogami-cli set` passes every check, differs
   from the original in those four bytes and the hash, and its backup is the original byte
-  for byte. It hasn't been loaded in the game yet.
+  for byte. It loaded in the game with 500,000 Macca: the first edit tried in the game.
 - Not yet run on Windows.
