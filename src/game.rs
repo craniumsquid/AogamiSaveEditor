@@ -1,0 +1,221 @@
+//! A decrypted game save: reading and changing the values [`crate::layout`] knows.
+
+use crate::container;
+use crate::gvas::Header;
+use crate::layout::{self, demon, items, FieldDef, Ty};
+use anyhow::{bail, Context, Result};
+use std::fmt;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Value {
+    Int(u64),
+    Text(String),
+    Bytes(Vec<u8>),
+}
+
+impl fmt::Display for Value {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Value::Int(n) => write!(f, "{n}"),
+            Value::Text(t) => write!(f, "{t:?}"),
+            Value::Bytes(b) => {
+                for byte in b {
+                    write!(f, "{byte:02x}")?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Demon {
+    /// The record's place in the demon table.
+    pub slot: usize,
+    pub id: u16,
+    pub level: u16,
+    pub exp: u64,
+    /// HP, MP, Strength, Vitality, Magic, Agility, Luck.
+    pub stats: [u16; 7],
+    /// Skill IDs, without the empty ones.
+    pub skills: Vec<u32>,
+}
+
+#[derive(Clone, Debug)]
+pub struct GameSave {
+    /// The whole decrypted file, hash included.
+    pub plain: Vec<u8>,
+    pub header: Header,
+    /// Where the game's own data starts.
+    pub payload_at: usize,
+}
+
+pub fn difficulty_name(value: u64) -> &'static str {
+    match value {
+        0 => "Safety",
+        1 => "Casual",
+        2 => "Normal",
+        3 => "Hard",
+        _ => "unknown",
+    }
+}
+
+impl GameSave {
+    /// A game save from its decrypted contents.
+    pub fn from_plain(plain: Vec<u8>) -> Result<GameSave> {
+        let (header, len) = Header::read(&plain[container::HASHED_FROM..])
+            .context("reading the Unreal save header")?;
+        if header.class.text != layout::GAME_CLASS {
+            bail!(
+                "this is a {:?}, not a game save ({:?})",
+                header.class.text,
+                layout::GAME_CLASS
+            );
+        }
+        Ok(GameSave {
+            plain,
+            header,
+            payload_at: container::HASHED_FROM + len,
+        })
+    }
+
+    /// A game save from a file's bytes, encrypted or not.
+    pub fn from_file_bytes(bytes: &[u8]) -> Result<GameSave> {
+        let (plain, _) = container::open(bytes)?;
+        GameSave::from_plain(plain)
+    }
+
+    /// Whether the offsets in [`layout`] hold for this save. Nothing should be read by offset,
+    /// and above all nothing written, unless this passes.
+    pub fn check_layout(&self) -> Result<()> {
+        if self.plain.len() != layout::GAME_SAVE_SIZE {
+            bail!(
+                "this save is {} bytes; the known layout is for saves of {} bytes. A game \
+                 update may have changed the format",
+                self.plain.len(),
+                layout::GAME_SAVE_SIZE
+            );
+        }
+        if self.payload_at != layout::PAYLOAD_AT {
+            bail!(
+                "the game's data starts at {:#x}, not {:#x} as in the known layout",
+                self.payload_at,
+                layout::PAYLOAD_AT
+            );
+        }
+        Ok(())
+    }
+
+    pub fn hash_ok(&self) -> bool {
+        container::hash_ok(&self.plain)
+    }
+
+    fn uint(&self, at: usize, size: usize) -> u64 {
+        let mut buf = [0u8; 8];
+        buf[..size].copy_from_slice(&self.plain[at..at + size]);
+        u64::from_le_bytes(buf)
+    }
+
+    fn put_uint(&mut self, at: usize, size: usize, value: u64) {
+        self.plain[at..at + size].copy_from_slice(&value.to_le_bytes()[..size]);
+    }
+
+    pub fn get(&self, f: &FieldDef) -> Value {
+        let bytes = &self.plain[f.offset..f.end()];
+        match f.ty {
+            Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 => Value::Int(self.uint(f.offset, f.ty.size())),
+            Ty::Utf16(_) => {
+                let units: Vec<u16> = bytes
+                    .chunks_exact(2)
+                    .map(|p| u16::from_le_bytes([p[0], p[1]]))
+                    .take_while(|&u| u != 0)
+                    .collect();
+                Value::Text(String::from_utf16_lossy(&units))
+            }
+            Ty::Bytes(_) => Value::Bytes(bytes.to_vec()),
+        }
+    }
+
+    /// A number field's value. Panics on a text field: for the fields the code names itself.
+    pub fn int(&self, key: &str) -> u64 {
+        match self.get(layout::field_named(key).expect("a known field")) {
+            Value::Int(n) => n,
+            other => panic!("{key} is not a number: {other}"),
+        }
+    }
+
+    pub fn text(&self, key: &str) -> String {
+        match self.get(layout::field_named(key).expect("a known field")) {
+            Value::Text(t) => t,
+            other => other.to_string(),
+        }
+    }
+
+    /// Changes a number field. Fields that aren't marked editable are refused.
+    pub fn set(&mut self, f: &FieldDef, value: u64) -> Result<()> {
+        if !f.editable {
+            bail!("{} is read only: {}", f.key, f.note);
+        }
+        let Some(max) = f.ty.max() else {
+            bail!("{} is not a number", f.key);
+        };
+        if value > max {
+            bail!("{} holds at most {max}", f.key);
+        }
+        self.put_uint(f.offset, f.ty.size(), value);
+        Ok(())
+    }
+
+    pub fn demons(&self) -> Vec<Demon> {
+        (0..demon::COUNT)
+            .filter_map(|slot| {
+                let at = demon::TABLE + slot * demon::SIZE;
+                let id = self.uint(at + demon::ID, 2) as u16;
+                if id == demon::EMPTY_ID {
+                    return None;
+                }
+                let mut stats = [0; 7];
+                for (i, s) in stats.iter_mut().enumerate() {
+                    *s = self.uint(at + demon::CURRENT_STATS + i * 2, 2) as u16;
+                }
+                let skills = (0..demon::SKILL_COUNT)
+                    .map(|i| self.uint(at + demon::SKILLS + i * 8 + 4, 4) as u32)
+                    .filter(|&id| id != 0)
+                    .collect();
+                Some(Demon {
+                    slot,
+                    id,
+                    level: self.uint(at + demon::LEVEL, 2) as u16,
+                    exp: self.uint(at + demon::EXP, 8),
+                    stats,
+                    skills,
+                })
+            })
+            .collect()
+    }
+
+    /// How many of an item the save holds.
+    pub fn item(&self, id: usize) -> Option<u8> {
+        (id < items::COUNT).then(|| self.plain[items::TABLE + id])
+    }
+
+    pub fn set_item(&mut self, id: usize, amount: u8) -> Result<()> {
+        if id >= items::COUNT {
+            bail!("there are {} item IDs; {id} isn't one", items::COUNT);
+        }
+        self.plain[items::TABLE + id] = amount;
+        Ok(())
+    }
+
+    /// Every item held, as (ID, amount).
+    pub fn held_items(&self) -> Vec<(usize, u8)> {
+        (0..items::COUNT)
+            .filter_map(|id| Some((id, self.item(id)?)).filter(|(_, n)| *n > 0))
+            .collect()
+    }
+
+    /// The file the game reads: hash brought up to date, encrypted.
+    pub fn seal(&self) -> Result<Vec<u8>> {
+        container::seal(&self.plain)
+    }
+}

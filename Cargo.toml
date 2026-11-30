@@ -1,0 +1,28 @@
+[package]
+name = "daat-save-editor"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "GPL-3.0-only"
+description = "Save editor for Shin Megami Tensei V: Vengeance (PC)"
+readme = "README.md"
+# Not for crates.io: the app is shared as builds.
+publish = false
+
+[lib]
+name = "daat"
+
+[[bin]]
+name = "daat-cli"
+path = "src/bin/daat-cli.rs"
+
+[dependencies]
+anyhow = "1"
+# The game encrypts each save with AES-256 in ECB mode.
+aes = "0.8"
+# The hash at the start of each decrypted save.
+sha1 = "0.10"
+
+[profile.release]
+lto = "thin"
+strip = true

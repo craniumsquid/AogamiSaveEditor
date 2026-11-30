@@ -1,0 +1,311 @@
+//! Where things are in a decrypted game save.
+//!
+//! Offsets are from the start of the decrypted file, hash included, as the existing notes give
+//! them. They only hold while the file is the size below and the game's data starts at
+//! [`PAYLOAD_AT`]; [`crate::game::GameSave::check_layout`] makes sure of both before anything
+//! is read or changed.
+//!
+//! Most offsets come from the notes published with Kadishutu (`docs/GameSave.md` and
+//! `docs/SaveSchema.md`), where each is marked verified or inferred; the player's stat block,
+//! experience, level and names agree with Aogami's offsets too. A field is marked
+//! [`Confidence::Verified`] here only if those notes say it was seen in a real save. Nothing
+//! here has been tried in the game by this project yet: see `SCOPE.md`.
+
+/// The size of a game save, encrypted or not.
+pub const GAME_SAVE_SIZE: usize = 0x6dc90;
+/// The size of the system save (settings shared by every slot).
+pub const SYS_SAVE_SIZE: usize = 0x12e0;
+/// The class a game save is written from, and where the game's own data starts after it.
+pub const GAME_CLASS: &str = "SaveObject";
+pub const PAYLOAD_AT: usize = 0x4d0;
+pub const SYS_CLASS: &str = "SystemSaveObject";
+pub const SYS_PAYLOAD_AT: usize = 0x4d6;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ty {
+    U8,
+    U16,
+    U32,
+    U64,
+    /// UTF-16 text in a fixed number of bytes, ended by a NUL if shorter.
+    Utf16(usize),
+    /// Raw bytes, shown in hexadecimal.
+    Bytes(usize),
+}
+
+impl Ty {
+    pub fn size(self) -> usize {
+        match self {
+            Ty::U8 => 1,
+            Ty::U16 => 2,
+            Ty::U32 => 4,
+            Ty::U64 => 8,
+            Ty::Utf16(n) | Ty::Bytes(n) => n,
+        }
+    }
+
+    /// The largest number the field holds, for number fields.
+    pub fn max(self) -> Option<u64> {
+        match self {
+            Ty::U8 => Some(u8::MAX as u64),
+            Ty::U16 => Some(u16::MAX as u64),
+            Ty::U32 => Some(u32::MAX as u64),
+            Ty::U64 => Some(u64::MAX),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confidence {
+    /// Seen in real saves by those who published it.
+    Verified,
+    /// Consistent with what is known, not proven.
+    Inferred,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct FieldDef {
+    /// The name the command-line tool knows it by.
+    pub key: &'static str,
+    pub label: &'static str,
+    pub offset: usize,
+    pub ty: Ty,
+    pub confidence: Confidence,
+    /// Whether the tools offer to change it. Fields the game derives or overwrites, and fields
+    /// whose meaning isn't settled, are read only.
+    pub editable: bool,
+    pub note: &'static str,
+}
+
+impl FieldDef {
+    pub fn end(&self) -> usize {
+        self.offset + self.ty.size()
+    }
+}
+
+use Confidence::{Inferred, Verified};
+
+const fn field(
+    key: &'static str,
+    label: &'static str,
+    offset: usize,
+    ty: Ty,
+    confidence: Confidence,
+    editable: bool,
+    note: &'static str,
+) -> FieldDef {
+    FieldDef {
+        key,
+        label,
+        offset,
+        ty,
+        confidence,
+        editable,
+        note,
+    }
+}
+
+/// The single values known so far, in file order.
+#[rustfmt::skip]
+pub const FIELDS: &[FieldDef] = &[
+    field("save_name", "Name on the load screen", 0x4d8, Ty::Utf16(16), Verified, false,
+        "The game copies the first name here whenever it saves."),
+    field("save_time", "Time saved", 0x4f4, Ty::U64, Verified, false,
+        "An Unreal FDateTime: 100 ns ticks since 1 January 0001."),
+    field("difficulty", "Difficulty", 0x4fc, Ty::U8, Verified, false,
+        "0 Safety, 1 Casual, 2 Normal, 3 Hard. A second value at 0x28 also changes with \
+         difficulty and isn't understood, so this stays read only."),
+    field("cycles_copy", "Cycles (header copy)", 0x502, Ty::U8, Verified, false,
+        "Kept equal to `cycles`."),
+    field("endings_copy", "Endings (header copy)", 0x503, Ty::U8, Verified, false,
+        "Kept equal to `endings`."),
+    field("location", "Location on the load screen", 0x524, Ty::U32, Inferred, false, ""),
+    field("cleared", "Cleared", 0x528, Ty::U8, Inferred, false, ""),
+    field("dlc", "DLC flags", 0x529, Ty::U8, Verified, false,
+        "The game sets these from the DLC installed when it starts."),
+    field("canon", "Canon", 0x53a, Ty::U8, Inferred, false,
+        "1 Creation, 2 Vengeance. Seen to hold in every save, never tried by editing."),
+    field("play_time", "Play time (seconds)", 0x5d0, Ty::U32, Verified, true, ""),
+    field("hp_natural", "HP (natural)", 0x988, Ty::U16, Verified, false,
+        "Natural stats are the level's own plus points assigned. The game recalculates them \
+         from its tables after a New Testament Tablet."),
+    field("mp_natural", "MP (natural)", 0x98a, Ty::U16, Verified, false, ""),
+    field("st_natural", "Strength (natural)", 0x98c, Ty::U16, Verified, false, ""),
+    field("vi_natural", "Vitality (natural)", 0x98e, Ty::U16, Verified, false, ""),
+    field("ma_natural", "Magic (natural)", 0x990, Ty::U16, Verified, false, ""),
+    field("ag_natural", "Agility (natural)", 0x992, Ty::U16, Verified, false, ""),
+    field("lu_natural", "Luck (natural)", 0x994, Ty::U16, Verified, false, ""),
+    field("hp_bonus", "HP (bonuses)", 0x998, Ty::U16, Verified, false,
+        "Bonuses are from Balms. Natural plus bonuses is the current value."),
+    field("mp_bonus", "MP (bonuses)", 0x99a, Ty::U16, Verified, false, ""),
+    field("st_bonus", "Strength (bonuses)", 0x99c, Ty::U16, Verified, false, ""),
+    field("vi_bonus", "Vitality (bonuses)", 0x99e, Ty::U16, Verified, false, ""),
+    field("ma_bonus", "Magic (bonuses)", 0x9a0, Ty::U16, Verified, false, ""),
+    field("ag_bonus", "Agility (bonuses)", 0x9a2, Ty::U16, Verified, false, ""),
+    field("lu_bonus", "Luck (bonuses)", 0x9a4, Ty::U16, Verified, false, ""),
+    field("hp_max", "HP (current maximum)", 0x9a8, Ty::U16, Verified, false, ""),
+    field("mp_max", "MP (current maximum)", 0x9aa, Ty::U16, Verified, false, ""),
+    field("st", "Strength", 0x9ac, Ty::U16, Verified, false, ""),
+    field("vi", "Vitality", 0x9ae, Ty::U16, Verified, false, ""),
+    field("ma", "Magic", 0x9b0, Ty::U16, Verified, false, ""),
+    field("ag", "Agility", 0x9b2, Ty::U16, Verified, false, ""),
+    field("lu", "Luck", 0x9b4, Ty::U16, Verified, false, ""),
+    field("hp", "HP", 0x9bc, Ty::U16, Verified, false,
+        "Current HP. The game restores or clamps it."),
+    field("mp", "MP", 0x9be, Ty::U16, Verified, false, ""),
+    field("exp", "Experience", 0x9c0, Ty::U64, Verified, false,
+        "The game doesn't level up from a changed total; items that grant levels are the \
+         safer way."),
+    field("level", "Level", 0x9c8, Ty::U16, Verified, false,
+        "Changing it leaves the natural stats at the old level's."),
+    field("stat_points", "Unassigned stat points", 0x9ca, Ty::U16, Verified, true,
+        "Points the player can assign. Use a New Testament Tablet after changing it."),
+    field("first_name", "First name", 0x9d0, Ty::Utf16(16), Verified, false, ""),
+    field("last_name", "Last name", 0x9e8, Ty::Utf16(16), Verified, false, ""),
+    field("full_name", "Full name", 0xa10, Ty::Utf16(40), Verified, false, ""),
+    field("innate_skill", "Innate skill", 0xb50, Ty::U16, Verified, false, ""),
+    field("max_stock", "Demon stock", 0x3d31, Ty::U8, Verified, false, ""),
+    field("macca", "Macca", 0x3d32, Ty::U32, Verified, true,
+        "The game's own cap hasn't been checked."),
+    field("glory", "Glory", 0x3d4a, Ty::U32, Verified, true,
+        "The game's own cap hasn't been checked."),
+    field("magatsuhi", "Magatsuhi gauge", 0x3ece, Ty::U16, Inferred, false, "0 to 100."),
+    field("last_leyline", "Last Leyline Fount", 0x68c5, Ty::U8, Verified, false,
+        "An invalid fount sends the game back to the title screen."),
+    field("alignment", "Vengeance alignment choices", 0x69cf5, Ty::Bytes(8), Verified, false,
+        "A bit per choice."),
+    field("cycles", "Cycles", 0x6a08a, Ty::U8, Verified, false, "The game caps it at 99."),
+    field("endings", "Endings reached", 0x6a08b, Ty::U8, Verified, false, "A bit per ending."),
+];
+
+pub fn field_named(key: &str) -> Option<&'static FieldDef> {
+    FIELDS.iter().find(|f| f.key == key)
+}
+
+/// The demons: a table of records, an empty one with ID 0xffff.
+pub mod demon {
+    use super::Ty;
+
+    pub const TABLE: usize = 0xb60;
+    pub const SIZE: usize = 0x1a8;
+    /// In Vengeance; the original Shin Megami Tensei V had 24.
+    pub const COUNT: usize = 30;
+    pub const EMPTY_ID: u16 = 0xffff;
+
+    /// Fields inside a record, from its start.
+    pub const FIELDS: &[(&str, usize, Ty)] = &[
+        ("natural stats", 0x00, Ty::Bytes(16)),
+        ("stat bonuses", 0x10, Ty::Bytes(16)),
+        ("current stats", 0x20, Ty::Bytes(16)),
+        ("friendship", 0x44, Ty::U32),
+        ("summoned", 0x60, Ty::U8),
+        ("hp", 0x64, Ty::U16),
+        ("mp", 0x66, Ty::U16),
+        ("exp", 0x68, Ty::U64),
+        ("level", 0x70, Ty::U16),
+        ("id", 0x72, Ty::U16),
+        ("skills", 0x78, Ty::Bytes(64)),
+        ("affinities", 0x108, Ty::Bytes(64)),
+        ("potentials", 0x180, Ty::Bytes(24)),
+        ("innate skill", 0x198, Ty::U32),
+    ];
+
+    pub const LEVEL: usize = 0x70;
+    pub const EXP: usize = 0x68;
+    pub const ID: usize = 0x72;
+    pub const CURRENT_STATS: usize = 0x20;
+    pub const SKILLS: usize = 0x78;
+    pub const SKILL_COUNT: usize = 8;
+}
+
+/// After the demon table: which demons are in the party menu and summoned.
+pub const PARTY_ORDER: usize = 0x3d10;
+pub const SUMMONED: usize = 0x3d2e;
+
+/// Items: one byte per item ID, the amount held.
+pub mod items {
+    pub const TABLE: usize = 0x4c72;
+    pub const COUNT: usize = 0x380;
+    /// A byte per item ID after the amounts. For essences it marks them new, seen or used;
+    /// for other items it isn't understood.
+    pub const METADATA: usize = TABLE + COUNT;
+}
+
+/// Quests: 224 records of 26 bytes.
+pub mod quests {
+    pub const TABLE: usize = 0x59d52;
+    pub const SIZE: usize = 26;
+    pub const COUNT: usize = 224;
+}
+
+/// Everything known about where an offset is, for the tools that compare saves.
+pub fn describe(offset: usize) -> String {
+    if offset < crate::container::HASH_LEN {
+        return "hash".into();
+    }
+    if offset < crate::container::HASHED_FROM {
+        return "unhashed prefix".into();
+    }
+    if offset < PAYLOAD_AT {
+        return "GVAS header".into();
+    }
+    if let Some(f) = FIELDS
+        .iter()
+        .find(|f| (f.offset..f.end()).contains(&offset))
+    {
+        return f.key.into();
+    }
+    let demons = demon::TABLE..demon::TABLE + demon::SIZE * demon::COUNT;
+    if demons.contains(&offset) {
+        let slot = (offset - demon::TABLE) / demon::SIZE;
+        let inner = (offset - demon::TABLE) % demon::SIZE;
+        let name = demon::FIELDS
+            .iter()
+            .find(|(_, at, ty)| (*at..*at + ty.size()).contains(&inner))
+            .map(|(name, _, _)| format!(" ({name})"))
+            .unwrap_or_default();
+        return format!("demon slot {slot} +{inner:#x}{name}");
+    }
+    if (PARTY_ORDER..PARTY_ORDER + 30).contains(&offset) {
+        return "party order".into();
+    }
+    if (SUMMONED..SUMMONED + 3).contains(&offset) {
+        return "summoned demons".into();
+    }
+    if (items::TABLE..items::METADATA).contains(&offset) {
+        return format!("item #{} amount", offset - items::TABLE);
+    }
+    if (items::METADATA..items::METADATA + items::COUNT).contains(&offset) {
+        return format!("item #{} metadata", offset - items::METADATA);
+    }
+    let quests = quests::TABLE..quests::TABLE + quests::SIZE * quests::COUNT;
+    if quests.contains(&offset) {
+        let q = (offset - quests::TABLE) / quests::SIZE;
+        return format!("quest #{q} +{:#x}", (offset - quests::TABLE) % quests::SIZE);
+    }
+    "unknown".into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fields_are_in_order_and_inside_the_file() {
+        for pair in FIELDS.windows(2) {
+            assert!(
+                pair[0].end() <= pair[1].offset,
+                "{} overlaps {}",
+                pair[0].key,
+                pair[1].key
+            );
+        }
+        assert!(FIELDS.last().unwrap().end() <= GAME_SAVE_SIZE);
+    }
+
+    // The tables meet where the notes say, without overlapping.
+    const _: () = assert!(demon::TABLE + demon::SIZE * demon::COUNT == PARTY_ORDER);
+    const _: () = assert!(items::METADATA + items::COUNT <= quests::TABLE);
+    const _: () = assert!(FIELDS[0].offset >= PAYLOAD_AT);
+}
