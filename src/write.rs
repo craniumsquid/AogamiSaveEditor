@@ -53,19 +53,52 @@ fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     result.with_context(|| format!("writing {}", path.display()))
 }
 
-/// Copies a slot's bytes into the backups folder, in a folder named after the slot's folder
-/// (the Steam user's ID), and checks the copy. Returns where it went.
-pub fn backup(slot: &Path, bytes: &[u8], backups: &Path) -> Result<PathBuf> {
+/// The folder a slot's backups go in: one per Steam user, named after the slot's folder.
+pub fn backup_folder(slot: &Path, backups: &Path) -> PathBuf {
     let user = slot
         .parent()
         .and_then(|p| p.file_name())
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "saves".into());
-    let stem = slot
-        .file_stem()
+    backups.join(user)
+}
+
+fn stem_of(slot: &Path) -> String {
+    slot.file_stem()
         .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "save".into());
-    let folder = backups.join(user);
+        .unwrap_or_else(|| "save".into())
+}
+
+/// The backups of a slot, newest first.
+pub fn backups_of(slot: &Path, backups: &Path) -> Vec<PathBuf> {
+    let prefix = format!("{}-", stem_of(slot));
+    let Ok(entries) = std::fs::read_dir(backup_folder(slot, backups)) else {
+        return Vec::new();
+    };
+    let mut found: Vec<(std::time::SystemTime, PathBuf)> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+            name.is_some_and(|n| n.starts_with(&prefix) && n.ends_with(".sav"))
+        })
+        .map(|p| {
+            let modified = std::fs::metadata(&p)
+                .and_then(|m| m.modified())
+                .unwrap_or(std::time::UNIX_EPOCH);
+            (modified, p)
+        })
+        .collect();
+    // Newest first; the names carry the time to the second, and break ties.
+    found.sort_by(|a, b| b.cmp(a));
+    found.into_iter().map(|(_, p)| p).collect()
+}
+
+/// Copies a slot's bytes into the backups folder, in a folder named after the slot's folder
+/// (the Steam user's ID), and checks the copy. Returns where it went.
+pub fn backup(slot: &Path, bytes: &[u8], backups: &Path) -> Result<PathBuf> {
+    let folder = backup_folder(slot, backups);
+    let stem = stem_of(slot);
     std::fs::create_dir_all(&folder)
         .with_context(|| format!("making the backups folder {}", folder.display()))?;
     let stamp = time::stamp(time::now());

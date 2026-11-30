@@ -7,7 +7,7 @@
 //! apart by their size and the save class inside them, not by their names.
 
 use crate::container;
-use crate::game::{difficulty_name, GameSave};
+use crate::game::{canon_name, difficulty_name, GameSave};
 use crate::gvas::Header;
 use crate::layout;
 use crate::time;
@@ -41,6 +41,7 @@ pub struct Summary {
     pub level: u64,
     pub play_time: u64,
     pub difficulty: &'static str,
+    pub canon: &'static str,
     /// Seconds since 1970, as the game recorded it.
     pub saved: i64,
     pub macca: u64,
@@ -56,6 +57,7 @@ impl Summary {
             level: save.int("level"),
             play_time: save.int("play_time"),
             difficulty: difficulty_name(save.int("difficulty")),
+            canon: canon_name(save.int("canon")),
             saved: time::from_ticks(save.int("save_time")),
             macca: save.int("macca"),
             demons: save.demons().len(),
@@ -162,7 +164,7 @@ pub fn kind_of(path: &Path) -> Option<Kind> {
 }
 
 /// The number at the end of a file's name: the slot, 3 for `GameSave03.sav`.
-fn number_of(path: &Path) -> Option<u32> {
+pub fn number_of(path: &Path) -> Option<u32> {
     let stem = path.file_stem()?.to_str()?;
     let digits = stem.len() - stem.trim_end_matches(|c: char| c.is_ascii_digit()).len();
     stem[stem.len() - digits..].parse().ok()

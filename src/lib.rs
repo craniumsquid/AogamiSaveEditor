@@ -10,6 +10,8 @@ pub mod game;
 pub mod gvas;
 pub mod layout;
 pub mod sample;
+pub mod session;
 pub mod slots;
 pub mod time;
+pub mod ui;
 pub mod write;

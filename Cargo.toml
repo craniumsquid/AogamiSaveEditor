@@ -9,8 +9,15 @@ readme = "README.md"
 # Not for crates.io: the app is shared as builds.
 publish = false
 
+# What `cargo run` starts: the editor, not the command-line tool.
+default-run = "aogami-save-editor"
+
 [lib]
 name = "aogami"
+
+[[bin]]
+name = "aogami-save-editor"
+path = "src/main.rs"
 
 [[bin]]
 name = "aogami-cli"
@@ -22,7 +29,27 @@ anyhow = "1"
 aes = "0.8"
 # The hash at the start of each decrypted save.
 sha1 = "0.10"
+# The interface.
+eframe = "0.29"
+# The system's folder picker. On Linux it goes through the desktop portal, which needs no
+# GTK at build time; async-std, not tokio, since the app runs no tokio runtime.
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+
+[dev-dependencies]
+# Writes the pictures the interface tests take.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# Puts the icon into the Windows program. Only built on Windows.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 lto = "thin"
 strip = true
+
+# The interface is slow without optimizations; this keeps debug builds and tests quick.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

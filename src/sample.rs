@@ -21,6 +21,8 @@ pub struct Spec {
     pub glory: u32,
     pub play_time: u32,
     pub difficulty: u8,
+    /// 1 Creation, 2 Vengeance.
+    pub canon: u8,
     /// Seconds since 1970.
     pub saved: i64,
     /// (demon ID, level) for each demon, in the table's order.
@@ -40,6 +42,7 @@ impl Default for Spec {
             glory: 678,
             play_time: 41 * 3600 + 7 * 60,
             difficulty: 2,
+            canon: 1,
             saved: 1_794_500_000,
             demons: vec![(115, 22), (201, 19), (7, 25)],
             items: vec![(1, 12), (2, 3), (40, 1)],
@@ -95,6 +98,8 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
     put_utf16(&mut plain, 0x4d8, 16, &spec.first_name);
     put(&mut plain, 0x4f4, &time::to_ticks(spec.saved).to_le_bytes());
     plain[0x4fc] = spec.difficulty;
+    plain[0x53a] = spec.canon;
+    plain[0x3d31] = 8;
     put(&mut plain, 0x5d0, &spec.play_time.to_le_bytes());
     // Natural stats, no bonuses, so current = natural.
     let stats: [u16; 8] = [180, 120, 20, 18, 22, 16, 14, 0];

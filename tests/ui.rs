@@ -1,0 +1,204 @@
+//! Drives the real interface without a window and saves a picture of each screen to
+//! `target/ui-snapshots/`. The checks are about behaviour; the pictures are for people.
+
+mod support;
+
+use aogami::game::GameSave;
+use aogami::session::Field;
+use aogami::ui::Tab;
+use eframe::egui::{Key, Modifiers};
+use support::{sample_saves, temp_dir, Harness, USER};
+
+const WINDOW: [f32; 2] = [1360.0, 860.0];
+const MACCA: Field = Field("macca");
+const GLORY: Field = Field("glory");
+
+/// The app showing a sample saves folder, with backups kept beside it.
+fn app(tag: &str) -> (std::path::PathBuf, Harness) {
+    let dir = temp_dir(tag);
+    sample_saves(&dir.join("saves"));
+    let ui = Harness::new(Some(dir.join("saves")), dir.join("backups"), WINDOW);
+    (dir, ui)
+}
+
+fn macca_on_disk(slot: &std::path::Path) -> u64 {
+    GameSave::from_file_bytes(&std::fs::read(slot).unwrap())
+        .unwrap()
+        .int("macca")
+}
+
+#[test]
+fn browser_lists_the_slots() {
+    let (dir, mut ui) = app("browser");
+    assert!(ui.sees("Choose a slot"));
+    assert!(ui.sees("4 slots in"));
+    for slot in ["SLOT 01", "SLOT 07", "SLOT 12", "SLOT 20"] {
+        assert!(ui.sees(slot), "{slot}");
+    }
+    assert!(ui.sees("VENGEANCE"));
+    assert!(ui.sees("Lv 24 · Normal · 4h 15m"));
+    assert!(ui.sees("Lv 3 · Hard · 0h 04m"));
+    // The settings files aren't slots.
+    assert!(!ui.sees("SysSave"));
+    ui.set_scale(2.0);
+    ui.snapshot("01-browser");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_missing_folder_says_where_to_look() {
+    let dir = temp_dir("missing");
+    let mut ui = Harness::new(None, dir.join("backups"), WINDOW);
+    assert!(ui.sees("The game's saves weren't found"));
+    // Choosing the folder shows its slots.
+    sample_saves(&dir.join("saves"));
+    ui.platform.borrow_mut().folder_to_pick = Some(dir.join("saves"));
+    ui.click_nth("Choose folder…", 1);
+    assert!(ui.sees("SLOT 07"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn changes_macca_and_glory_with_undo() {
+    let (dir, mut ui) = app("edit");
+    ui.click("SLOT 07");
+    let session = ui.app.session().expect("clicking a slot opens it");
+    assert_eq!(session.value(MACCA), Some(9_739));
+    assert!(ui.sees("Overview"));
+    assert!(ui.sees("Nothing changed yet."));
+    assert!(ui.sees("Canon of Creation"));
+    ui.set_scale(2.0);
+    ui.snapshot("02-overview");
+
+    // The first + is Macca's, a thousand at a time.
+    ui.click_nth("+", 0);
+    assert_eq!(ui.app.session().unwrap().value(MACCA), Some(10_739));
+    // Max for Glory.
+    ui.click_nth("Max", 1);
+    assert_eq!(ui.app.session().unwrap().value(GLORY), Some(9_999_999));
+    assert_eq!(ui.app.session().unwrap().changes().len(), 2);
+    assert!(ui.sees("Write to Slot 07…"));
+    assert!(ui.sees("NEW  2 changes not written"));
+    ui.snapshot("03-changed");
+
+    // Undo and redo, from the keyboard.
+    ui.press(Key::Z, Modifiers::COMMAND);
+    assert_eq!(ui.app.session().unwrap().value(GLORY), Some(105));
+    ui.press(Key::Y, Modifiers::COMMAND);
+    assert_eq!(ui.app.session().unwrap().value(GLORY), Some(9_999_999));
+    // Reverting one keeps the other.
+    ui.click("Revert all");
+    assert!(!ui.app.session().unwrap().is_dirty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn writes_to_the_slot_and_restores_the_backup() {
+    let (dir, mut ui) = app("write");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    let original = std::fs::read(&slot).unwrap();
+    ui.click("SLOT 07");
+    ui.click_nth("Max", 0);
+    ui.click("Write to Slot 07…");
+    assert!(ui.sees("Write to Slot 07?"));
+    assert!(ui.sees("Close the game before writing"));
+    ui.set_scale(2.0);
+    ui.snapshot("04-confirm-write");
+    ui.click("Write to Slot 07");
+
+    // The slot holds the change, the session carries on from it, and the old slot is
+    // backed up.
+    assert_eq!(macca_on_disk(&slot), 9_999_999);
+    let session = ui.app.session().unwrap();
+    assert!(!session.is_dirty());
+    assert_eq!(session.original(MACCA), 9_999_999);
+    assert!(ui.app.notices()[0].starts_with("Written to Slot 07"));
+    let backups = session.backups(&dir.join("backups"));
+    assert_eq!(backups.len(), 1);
+    assert_eq!(std::fs::read(&backups[0]).unwrap(), original);
+
+    // The Backups tab lists it, and putting it back restores the slot byte for byte.
+    ui.click("Backups");
+    assert_eq!(ui.app.tab(), Tab::Backups);
+    assert!(ui.sees("Backed up"));
+    assert!(ui.sees("Kei · Lv 24 · 4h 15m · 9,739 Macca"));
+    ui.snapshot("05-backups");
+    ui.click("Restore…");
+    assert!(ui.sees("Restore Slot 07?"));
+    ui.click("Restore");
+    assert_eq!(std::fs::read(&slot).unwrap(), original);
+    assert_eq!(ui.app.session().unwrap().original(MACCA), 9_739);
+    // Restoring kept what the slot held, too.
+    assert_eq!(
+        ui.app
+            .session()
+            .unwrap()
+            .backups(&dir.join("backups"))
+            .len(),
+        2
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_slot_the_game_saved_to_is_not_written() {
+    let (dir, mut ui) = app("stale");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click_nth("+", 0);
+    // The game saves to the slot meanwhile.
+    let newer = std::fs::read(dir.join("saves").join(USER).join("GameSave12.sav")).unwrap();
+    std::fs::write(&slot, &newer).unwrap();
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    assert!(ui.sees("has changed since it was opened"));
+    assert_eq!(std::fs::read(&slot).unwrap(), newer);
+    assert!(ui.app.session().unwrap().is_dirty());
+    ui.set_scale(2.0);
+    ui.snapshot("06-stale");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn leaving_with_changes_asks_first() {
+    let (dir, mut ui) = app("leave");
+    ui.click("SLOT 01");
+    ui.click_nth("+", 0);
+    ui.click("⬅  All slots");
+    assert!(ui.sees("Write your changes first?"));
+    ui.click("Keep editing");
+    assert!(ui.app.session().is_some());
+    // Closing the window asks too.
+    ui.request_close();
+    assert!(ui.sees("Write your changes first?"));
+    ui.click("Drop them");
+    assert!(ui.app.may_close());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_read_only_tabs_show_the_save() {
+    let (dir, mut ui) = app("tabs");
+    ui.click("SLOT 07");
+    ui.click("Demons");
+    assert!(ui.sees("3 of 8 in stock"));
+    assert!(ui.sees("#115"));
+    ui.set_scale(2.0);
+    ui.snapshot("07-demons");
+    ui.click("Items");
+    assert!(ui.sees("3 kinds held"));
+    ui.click("Save info");
+    assert!(ui.sees("4.27.2-0+++UE4+Release-4.27"));
+    assert!(ui.sees("Matches its contents"));
+    ui.snapshot("08-info");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_dropped_slot_opens() {
+    let (dir, mut ui) = app("drop");
+    ui.drop_file(&dir.join("saves").join(USER).join("GameSave20.sav"));
+    let session = ui.app.session().expect("the dropped slot opens");
+    assert_eq!(session.summary().canon, "Canon of Vengeance");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

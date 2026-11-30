@@ -5,8 +5,17 @@
 A save editor for **Shin Megami Tensei V: Vengeance** on PC (Steam), for Windows, Linux and
 Steam Deck.
 
-It is at its first step: the format engine and a command-line tool. The app comes next; see
-[SCOPE.md](SCOPE.md) for the plan and where it stands.
+![The Overview tab with two changes made](docs/images/overview.png)
+
+## What it can change
+
+- **Macca** and **Glory**, up to 9,999,999 each.
+
+That is all for now, on purpose: a value is offered only once a change to it has loaded in
+the game. Both of these have. The app also shows, read only, the Nahobino's level and stats,
+the canon, difficulty and play time, the demons and the items held (by number, until names
+are read from the game), and the save file's details. [SCOPE.md](SCOPE.md) has the plan and
+where it stands.
 
 ## How it treats your saves
 
@@ -21,6 +30,39 @@ original as a new save. It is written back over the slot it came from, and every
 
 Close the game before writing to a slot: it reads what the load screen shows once, when it
 starts.
+
+Every backup is listed on the slot's **Backups** tab, with **Restore** to put it back, which
+backs up what the slot holds first.
+
+![The Backups tab after a write](docs/images/backups.png)
+
+## Getting it
+
+The app is built for Windows and Linux whenever `main` changes. On the repository's
+**Actions** page, open the latest **CI** run and download `aogami-save-editor-windows-x64` or
+`aogami-save-editor-linux-x64` from its artifacts.
+
+- **Windows:** unzip and run `aogami-save-editor.exe`. The app isn't signed, so Windows may
+  show "Windows protected your PC" the first time; choose **More info**, then **Run anyway**.
+- **Linux and Steam Deck:** unpack the archive and run `aogami-save-editor`. It needs a
+  desktop with OpenGL. Choosing a folder uses the desktop's file chooser (the XDG portal);
+  without one, type the folder's path.
+
+Or build it from source with [Rust](https://rustup.rs) 1.88 or later:
+
+```bash
+cargo run --release
+```
+
+## Using it
+
+1. Start the app. It looks for the game's saves and lists the slots. If it doesn't find
+   them, choose the folder, type its path, or drop a slot onto the window.
+2. Open a slot and change what you want. Every change is listed in the Changes panel, where
+   each can be reverted on its own. Undo and redo work as usual (Ctrl+Z, Ctrl+Y).
+3. Close the game, then choose **Write to Slot NN…**.
+
+![The slot browser](docs/images/browser.png)
 
 ## The command-line tool
 
@@ -63,7 +105,8 @@ Backups go to `%APPDATA%\Aogami Save Editor\Backups` on Windows and
 cargo test
 ```
 
-The tests make their own saves in code. Real saves are private and stay out of the
+The tests make their own saves in code. The interface is tested without a window: the tests
+click through the app and draw each screen to `target/ui-snapshots/`. Real saves are private and stay out of the
 repository; to check the code against your own, point `AOGAMI_SAVES` at a folder holding them:
 
 ```bash

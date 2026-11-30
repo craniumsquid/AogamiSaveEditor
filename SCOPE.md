@@ -59,14 +59,23 @@ To finish Phase 0:
 
 ### Phase 1: the app
 
+Built, and its tests click through every part of it; not yet run on Windows.
+
 - Window, header, sidebar of tabs, Changes panel, undo and redo, written in egui as Nautiloid
-  is, and tested the same way: driven without a window, each screen drawn to a picture.
-- Slot browser: each Steam user's slots with name, level, difficulty, play time and when
-  saved, and the system save set apart.
-- Save info tab, read only.
-- **Write to slot**, with the backup's place shown afterwards.
-- **Backups**: each slot's backups by date, each with what it holds and Restore. This is the
-  undo for a write, so it belongs in Phase 1.
+  is, and tested the same way: driven without a window, each screen drawn to a picture. The
+  look follows the game's menus: near black and charcoal, white bold type, the yellow of the
+  MONEY and GLORY labels, and the red of the NEW tags for what has changed.
+- Slot browser: each Steam user's slots with name, level, canon, difficulty, play time and
+  when saved. The settings files are left out. A folder can be chosen, typed or dropped.
+- **Overview**: Macca and Glory to change, the only values tried in the game so far; the
+  Nahobino and the game's progress to look at.
+- **Demons** and **Items**, read only, by number.
+- **Save info**: the file, its hash, the Unreal header and whether the layout is the known one.
+- **Write to Slot NN**, after a confirmation that names each change and asks for the game to
+  be closed. A slot the game saved to since it was opened is not written.
+- **Backups**: each backup of the slot, newest first, with what it holds and **Restore**.
+  This is the undo for a write. Restoring backs up what the slot holds first.
+- Leaving a slot or closing the window with changes unwritten asks first.
 
 ### Phase 2: edits, in this order
 
@@ -121,3 +130,7 @@ Vengeance save on Hard, `SysSave.sav` and `SysSaveLocal.sav`.
   for byte. It loaded in the game with 500,000 Macca: the first edit tried in the game. A
   second slot, with Glory and Macca changed together, loaded with both.
 - Not yet run on Windows.
+
+Phase 1, the app, is built: see above. It hasn't been run on Windows or by anyone but its
+tests yet; a write made by the app, as opposed to the command-line tool, hasn't been loaded in
+the game yet.

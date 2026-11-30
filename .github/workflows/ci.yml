@@ -19,3 +19,50 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       # Real saves are private, so the checks against them skip themselves here.
       - run: cargo test
+
+  # The app, to download from the run's page. Built for main, for version tags, when the
+  # workflow is run by hand, and for any push whose commit message contains [build].
+  build:
+    name: Build (${{ matrix.name }})
+    needs: test
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.ref == 'refs/heads/main' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      contains(github.event.head_commit.message, '[build]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+          # Not ubuntu-latest: a newer system would make a build that older ones can't run.
+          - name: linux-x64
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+      # The editor, and the command-line tool for looking inside saves.
+      - run: cargo build --release --locked --bins
+      - name: Gather the files
+        shell: bash
+        run: |
+          mkdir -p upload files
+          cp LICENSE assets/fonts/OFL-*.txt files/
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/aogami-save-editor.exe target/release/aogami-cli.exe files/
+            mv files/* upload/
+          else
+            # In an archive, so the files stay marked as programs.
+            cp target/release/aogami-save-editor target/release/aogami-cli files/
+            tar -czf "upload/aogami-save-editor-${{ matrix.name }}.tar.gz" \
+              --transform 's,^files,aogami-save-editor,' files
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aogami-save-editor-${{ matrix.name }}
+          path: upload/
+          if-no-files-found: error
+          retention-days: 30
