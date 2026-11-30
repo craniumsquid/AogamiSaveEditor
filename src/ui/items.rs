@@ -1,11 +1,18 @@
-//! The Items tab: how many of each item is held. Consumables and relics can be changed;
-//! essences and key items are shown only.
+//! The Items tab: how many of each item is held, by name once the game's files are read,
+//! and adding items not held. Consumables and relics can be changed; essences and key items
+//! are shown only.
 
 use super::overview::field_row;
-use super::{theme, widgets, Action};
-use crate::layout::items::{self, Kind};
+use super::widgets::{self, Kind};
+use super::{theme, Action};
+use crate::layout::items::{self, Kind as ItemKind};
 use crate::session::{Field, Session};
-use eframe::egui::{self, Ui};
+use eframe::egui::{self, Id, Ui};
+
+/// Where the search box keeps what was typed.
+const SEARCH: &str = "item-search";
+/// How many matches are shown at once.
+const SHOWN: usize = 12;
 
 pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     let held = session.save().held_items();
@@ -13,9 +20,8 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     ui.add(
         egui::Label::new(
             egui::RichText::new(format!(
-                "{} kinds held. Items are shown by their number in the game's tables until the \
-                 app reads their names from the game, so only what is held is listed. The game \
-                 has its own limit for each item, which the app doesn't know yet.",
+                "{} kinds held. Consumables and relics can be changed, each up to the most the \
+                 game lets you carry.",
                 held.len()
             ))
             .color(theme::MUTED),
@@ -23,7 +29,11 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         .wrap(),
     );
     ui.add_space(10.0);
-    for kind in [Kind::Consumable, Kind::Relic] {
+    if session.game().is_some() {
+        add_items(ui, session, actions);
+        ui.add_space(12.0);
+    }
+    for kind in [ItemKind::Consumable, ItemKind::Relic] {
         // What is held now, and what was held when the slot was opened, so that an item set
         // to none stays listed.
         let ids: Vec<usize> = (0..items::COUNT)
@@ -40,7 +50,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                 ui.label(egui::RichText::new("None held.").color(theme::MUTED));
             }
             for id in ids {
-                let hint = format!("Up to {}", items::MAX);
+                let hint = format!("#{id} · up to {}", session.item_limit(id));
                 field_row(ui, session, Field::Item(id), &hint, 1, actions);
             }
         });
@@ -57,22 +67,89 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
             ui.label(egui::RichText::new("None held.").color(theme::MUTED));
             return;
         }
-        let columns = ((ui.available_width() / 150.0) as usize).max(1);
+        let columns = ((ui.available_width() / 300.0) as usize).max(1);
         egui::Grid::new("read-only-items")
             .spacing([28.0, 8.0])
             .show(ui, |ui| {
                 for (i, (id, amount)) in shown.iter().enumerate() {
                     ui.horizontal(|ui| {
-                        ui.set_min_width(110.0);
-                        ui.label(egui::RichText::new(format!("#{id}")).color(theme::TEXT_SOFT));
+                        ui.set_min_width(260.0);
                         ui.label(
-                            egui::RichText::new(format!("× {amount}")).font(theme::semibold(15.0)),
+                            egui::RichText::new(session.label(Field::Item(*id)))
+                                .color(theme::TEXT_SOFT),
                         );
+                        if *amount > 1 {
+                            ui.label(
+                                egui::RichText::new(format!("× {amount}"))
+                                    .font(theme::semibold(15.0)),
+                            );
+                        }
                     });
                     if (i + 1) % columns == 0 {
                         ui.end_row();
                     }
                 }
             });
+    });
+}
+
+/// A search over the consumables and relics not held, each with a button to add one.
+fn add_items(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
+    let Some(game) = session.game() else {
+        return;
+    };
+    widgets::card(ui, |ui| {
+        ui.set_width(ui.available_width());
+        widgets::section_title(ui, "Add items");
+        let id = Id::new(SEARCH);
+        let mut query: String = ui.data(|d| d.get_temp(id).unwrap_or_default());
+        let response = ui.add(
+            egui::TextEdit::singleline(&mut query)
+                .desired_width(f32::INFINITY)
+                .hint_text("Search for an item to add, such as Life Stone")
+                .font(theme::body(15.0)),
+        );
+        if response.changed() {
+            ui.data_mut(|d| d.insert_temp(id, query.clone()));
+        }
+        let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+        if words.is_empty() {
+            return;
+        }
+        let matches: Vec<(usize, &str)> = (0..items::COUNT)
+            .filter(|&i| items::kind(i).editable())
+            .filter(|&i| session.value(Field::Item(i)) == Some(0))
+            .filter_map(|i| Some((i, game.item_name(i)?)))
+            .filter(|(_, name)| {
+                let name = name.to_lowercase();
+                words.iter().all(|w| name.contains(w.as_str()))
+            })
+            .collect();
+        if matches.is_empty() {
+            ui.label(
+                egui::RichText::new("No item you don't hold matches that.").color(theme::MUTED),
+            );
+        }
+        for &(i, name) in matches.iter().take(SHOWN) {
+            let hint = format!(
+                "{} · up to {}",
+                items::kind(i).label(),
+                session.item_limit(i)
+            );
+            widgets::row(ui, name, Some(&hint), |ui| {
+                if widgets::button(ui, "Add", Kind::Secondary).clicked() {
+                    actions.push(Action::Set(Field::Item(i), 1));
+                }
+            });
+        }
+        if matches.len() > SHOWN {
+            ui.label(
+                egui::RichText::new(format!(
+                    "{} more; type more of the name to narrow it down.",
+                    matches.len() - SHOWN
+                ))
+                .color(theme::MUTED),
+            );
+        }
     });
 }

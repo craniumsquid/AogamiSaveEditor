@@ -76,7 +76,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                                         ui.spacing_mut().item_spacing.y = 2.0;
                                         ui.horizontal(|ui| {
                                             ui.label(
-                                                egui::RichText::new(change.field.label())
+                                                egui::RichText::new(session.label(change.field))
                                                     .font(theme::semibold(14.5)),
                                             );
                                             if !change.field.tried() {

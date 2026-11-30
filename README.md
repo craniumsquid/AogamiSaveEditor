@@ -10,12 +10,19 @@ Steam Deck.
 ## What it can change
 
 - **Macca** and **Glory**, up to 9,999,999 each.
+- **The Nahobino's stats**: Strength, Vitality, Magic, Agility and Luck. A change goes into
+  the stat's bonuses, as a Balm's does.
+- **Items**: how many of each consumable and relic, up to the most the game lets you carry,
+  and adding ones you don't have, searched by name.
 
-That is all for now, on purpose: a value is offered only once a change to it has loaded in
-the game. Both of these have. The app also shows, read only, the Nahobino's level and stats,
-the canon, difficulty and play time, the demons and the items held (by number, until names
-are read from the game), and the save file's details. [SCOPE.md](SCOPE.md) has the plan and
-where it stands.
+Macca and Glory have been changed in saves that then loaded in the game with the new
+values. Stats and items haven't yet, so the app marks them **UNTRIED** until they have. It
+also shows the demons, the canon, difficulty and play time, and the save file's details.
+[SCOPE.md](SCOPE.md) has the plan and where it stands.
+
+Item and demon names, and each item's limit, are read from your own install of the game
+when the app starts; nothing from the game is shipped with the app. It finds a Steam install
+by itself, or asks for the game's folder (`SMT5V` in your Steam library).
 
 ## How it treats your saves
 
@@ -114,6 +121,9 @@ AOGAMI_SAVES="path/to/saves" cargo test
 ```
 
 ## Credits
+
+The game's files are compressed with Oodle, decoded by
+[oozextract](https://github.com/lvlvllvlvllvlvl/oozextract) (MIT).
 
 The encryption key, the hash and most offsets were worked out and published by others: the
 notes in [Kadishutu](https://github.com/Nyquis/kadishutu) (fnr1r and Nyquis) and

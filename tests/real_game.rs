@@ -1,0 +1,22 @@
+//! Checks against the game's own files. They are the game's and not in the repository:
+//! point `AOGAMI_GAME` at the game's folder (SMT5V) to run these. Without it the tests pass
+//! without checking anything.
+
+use aogami::gamedata::GameData;
+
+#[test]
+fn reads_names_and_limits_from_the_game() {
+    let Some(dir) = std::env::var_os("AOGAMI_GAME") else {
+        eprintln!("AOGAMI_GAME isn't set: skipping the checks against the game's files");
+        return;
+    };
+    let data = GameData::load(std::path::Path::new(&dir)).unwrap();
+    assert_eq!(data.item_count(), 896);
+    assert_eq!(data.item_name(0), None);
+    assert_eq!(data.item_name(1), Some("Life Stone"));
+    assert_eq!(data.item_name(55), Some("Spyglass"));
+    assert_eq!(data.item_limit(1), Some(50));
+    assert_eq!(data.item_limit(2), Some(30));
+    assert_eq!(data.demon_name(144), Some("Bugs"));
+    assert_eq!(data.demon_name(258), Some("Archangel"));
+}

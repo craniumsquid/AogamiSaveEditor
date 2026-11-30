@@ -20,7 +20,7 @@ pub fn field_row(
     let range = session.range(field);
     let original = session.original(field);
     let changed = value != original;
-    widgets::row(ui, &field.label(), Some(hint), |ui| {
+    widgets::row(ui, &session.label(field), Some(hint), |ui| {
         if changed {
             let tip = format!("Put back {}", widgets::grouped(original));
             if widgets::icon_button(ui, "⟲", &tip).clicked() {

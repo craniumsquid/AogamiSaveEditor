@@ -8,6 +8,7 @@
 
 use crate::container;
 use crate::game::GameSave;
+use crate::gamedata::GameData;
 use crate::layout::{self, items, stats, FieldDef};
 use crate::slots::Summary;
 use crate::write;
@@ -15,6 +16,7 @@ use anyhow::{bail, Context, Result};
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Edits to one field closer together than this, in seconds, are one step for undo.
 const MERGE: f64 = 1.0;
@@ -95,6 +97,8 @@ pub struct Session {
     values: BTreeMap<Field, u64>,
     undo: Vec<Step>,
     redo: Vec<Step>,
+    /// Names and limits from the game's own files, once they have been read.
+    game: Option<Arc<GameData>>,
 }
 
 impl Session {
@@ -130,7 +134,40 @@ impl Session {
             values,
             undo: Vec::new(),
             redo: Vec::new(),
+            game: None,
         })
+    }
+
+    /// Gives the session the game's names and limits.
+    pub fn set_game(&mut self, game: Arc<GameData>) {
+        self.game = Some(game);
+    }
+
+    pub fn game(&self) -> Option<&GameData> {
+        self.game.as_deref()
+    }
+
+    /// What to call a field: an item by its name, where the game's files have been read.
+    pub fn label(&self, field: Field) -> String {
+        match (field, self.game()) {
+            (Field::Item(id), Some(game)) => game
+                .item_name(id)
+                .map_or_else(|| field.label(), str::to_owned),
+            _ => field.label(),
+        }
+    }
+
+    /// The most of an item the game lets the player hold: from its own table where known,
+    /// else 99. Never less than the slot holds.
+    pub fn item_limit(&self, id: usize) -> u64 {
+        let game = self.game().and_then(|g| g.item_limit(id)).map(u64::from);
+        game.unwrap_or(items::MAX)
+            .max(self.original(Field::Item(id)))
+    }
+
+    /// A demon's name, where the game's files have been read.
+    pub fn demon_name(&self, id: u16) -> Option<&str> {
+        self.game()?.demon_name(id as usize)
     }
 
     pub fn slot(&self) -> &Path {
@@ -173,7 +210,7 @@ impl Session {
                     .unwrap_or(0);
                 0..=MAX_AMOUNT.min(max)
             }
-            Field::Item(_) => 0..=items::MAX,
+            Field::Item(id) => 0..=self.item_limit(id),
         }
     }
 
@@ -298,8 +335,9 @@ impl Session {
     pub fn write(&mut self, backups: &Path) -> Result<PathBuf> {
         let edited = self.edited()?;
         let backup = write::overwrite_slot(&self.slot, &self.opened, &edited.plain, backups)?;
-        let reopened = Session::open(&self.slot)
+        let mut reopened = Session::open(&self.slot)
             .context("the slot was written and checked, but opening it again failed")?;
+        reopened.game = self.game.clone();
         for change in self.changes() {
             if reopened.original(change.field) != change.after {
                 bail!("the slot doesn't hold the new {}", change.field.label());
@@ -320,8 +358,10 @@ impl Session {
         }
         GameSave::from_plain(plain.clone())?.check_layout()?;
         let kept = write::overwrite_slot(&self.slot, &self.opened, &plain, backups)?;
+        let game = self.game.clone();
         *self = Session::open(&self.slot)
             .context("the backup was put back, but opening the slot again failed")?;
+        self.game = game;
         Ok(kept)
     }
 

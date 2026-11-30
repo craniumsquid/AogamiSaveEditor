@@ -10,8 +10,7 @@ pub fn show(ui: &mut Ui, session: &Session) {
     ui.label(theme::heading("Demons", 34.0));
     ui.label(
         egui::RichText::new(format!(
-            "{} of {stock} in stock. Read only for now. Demons are shown by their number in the \
-             game's tables until the app reads their names from the game.",
+            "{} of {stock} in stock. Read only for now.",
             demons.len()
         ))
         .color(theme::MUTED),
@@ -35,7 +34,11 @@ pub fn show(ui: &mut Ui, session: &Session) {
                 }
                 ui.end_row();
                 for d in &demons {
-                    ui.label(egui::RichText::new(format!("#{}", d.id)).font(theme::semibold(15.0)));
+                    let name = session
+                        .demon_name(d.id)
+                        .map_or_else(|| format!("#{}", d.id), str::to_owned);
+                    ui.label(egui::RichText::new(name).font(theme::semibold(15.0)))
+                        .on_hover_text(format!("Demon #{}", d.id));
                     ui.label(egui::RichText::new(d.level.to_string()).color(theme::FINE));
                     for stat in d.stats {
                         ui.label(stat.to_string());

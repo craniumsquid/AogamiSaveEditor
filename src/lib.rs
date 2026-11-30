@@ -7,6 +7,7 @@
 pub mod container;
 pub mod diff;
 pub mod game;
+pub mod gamedata;
 pub mod gvas;
 pub mod layout;
 pub mod sample;

@@ -89,20 +89,21 @@ Each is tried in the game before its field is made editable.
    HP and MP hold something more than natural plus bonuses (see `docs/FORMAT.md`) and stay
    read only until that is found. Level and experience are better raised with the game's own
    Gospels and Grimoires.
-3. **Items.** Amounts of consumables and relics already held: built, untried, by number. Up to
-   99; the game's own limit for each item isn't known to the app. Adding an item that isn't
-   held, and anything by name, waits for the names (below). Essences have a second byte,
-   their new/seen/used mark, and key items tie into the story, so both stay read only.
+3. **Items.** Built, untried. Amounts of consumables and relics, up to each item's limit in
+   the game, and adding ones not held, by name. Essences have a second byte, their
+   new/seen/used mark, and key items tie into the story, so both stay read only.
 4. **Demons**: stats (natural plus bonuses must equal current, or the game resets them).
 5. **Skills**, the Nahobino's and the demons'.
 6. **Miracles.**
 
 ### Names from the game
 
-As in Nautiloid, nothing from the game is shipped: demon, skill and item names are to be
-read from the player's install. Shin Megami Tensei V keeps them in Unreal `.pak` files, as
-data tables inside `.uasset` and `.uexp` files, so this needs a reader for those. That is
-its own piece of work; the tabs show IDs until it is done.
+Built. As in Nautiloid, nothing from the game is shipped: item and demon names, and each
+item's limit, are read from the player's install when the app starts. The game's packages
+aren't encrypted; their files are Oodle-compressed, decoded by `oozextract`, which needs
+nothing from the game. The app finds a Steam install from Steam's library list, or asks for
+the game's folder. Without the game, IDs are shown and items can't be added. Checked against
+the game's own files; not yet run against a whole install, only against the parts of one.
 
 ## Out of scope
 

@@ -143,7 +143,7 @@ pub fn show(ui: &mut Ui, state: &BrowserState, hovering: bool, actions: &mut Vec
                         actions.push(Action::Refresh);
                     }
                     if widgets::button(ui, "Type a path…", Kind::Quiet).clicked() {
-                        actions.push(Action::AskFolderPath);
+                        actions.push(Action::AskFolderPath(super::FolderFor::Saves));
                     }
                     if widgets::button(ui, "Choose folder…", Kind::Secondary).clicked() {
                         actions.push(Action::PickFolder);
@@ -312,7 +312,7 @@ fn not_found(ui: &mut Ui, state: &BrowserState, actions: &mut Vec<Action>) {
                 actions.push(Action::PickFolder);
             }
             if widgets::button(ui, "Type a path…", Kind::Secondary).clicked() {
-                actions.push(Action::AskFolderPath);
+                actions.push(Action::AskFolderPath(super::FolderFor::Saves));
             }
         });
     });

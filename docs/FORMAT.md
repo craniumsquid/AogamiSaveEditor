@@ -117,6 +117,26 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   save, Hard and Normal alike; they are in the unhashed prefix and their meaning is unknown.
 - `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
+## The game's own files
+
+The editor reads names and limits from the player's install: the packages in
+`SMT5V/Project/Content/Paks`. They are Unreal Engine 4.27 packages, version 11, not
+encrypted (no key, index not encrypted), with each file compressed with Oodle. Everything the
+editor needs is in `pakchunk0-WindowsNoEditor.pak`. `src/gamedata/` has the layouts.
+
+| File | What it holds |
+| --- | --- |
+| `L10N/en/Blueprints/Gamedata/BinTable/Item/ItemName` | 896 texts, one per item ID in order; unused IDs say `NOT USED:` |
+| `L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName` | A text per character ID; a demon's ID in the save is its index |
+| `Blueprints/Gamedata/BinTable/Item/ItemTable` | TBCR tables. Table 0, consumables (100-byte rows): ID at `+0x10`, limit at `+0x3a`. Table 3, key items (16-byte rows): ID at `+0`, limit at `+5` |
+| `L10N/en/Blueprints/Gamedata/BinTable/Common/DevilRace`, `Battle/Skill/SkillName` | Race and skill names, not used yet |
+| `Blueprints/Gamedata/BinTable/Devil/NKMBaseTable` | Each demon's base data, not used yet |
+
+Checked against the game: the item names match the player's inventory and 894 of
+Kadishutu's 896 (the other two, Marici's Essence and Conqueror's Emblem, are unused in its
+list and named in the game now); the demons in a save are named as the game's menu names
+them; and no amount in 21 real saves is over its item's limit.
+
 ## Tried in the game
 
 | Change | Result |

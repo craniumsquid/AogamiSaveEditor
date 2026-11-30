@@ -10,6 +10,7 @@ pub mod browser;
 pub mod changes;
 pub mod demons;
 pub mod dialogs;
+pub mod game;
 pub mod info;
 pub mod items;
 pub mod nahobino;
@@ -51,6 +52,8 @@ pub struct Options {
     pub open: Option<PathBuf>,
     /// Where backups go. Without one, the app's own data folder.
     pub backups_dir: Option<PathBuf>,
+    /// The game's folder, for names. Without one, it is looked for if `detect` is set.
+    pub game_dir: Option<PathBuf>,
     /// The current time in seconds since 1970, fixed. For tests; normally the clock is read.
     pub now: Option<i64>,
 }
@@ -96,6 +99,15 @@ impl Tab {
     }
 }
 
+/// What a folder is being asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FolderFor {
+    /// The folder the saves are in.
+    Saves,
+    /// The folder the game is installed in.
+    Game,
+}
+
 /// A folder's path as someone typed or pasted it: without the quotes a file manager's "copy
 /// path" puts around it or a `file://` in front, and with `~` as their home folder.
 pub fn typed_path(text: &str, home: Option<&Path>) -> PathBuf {
@@ -125,8 +137,10 @@ pub enum Action {
     PickFolder,
     SetFolder(PathBuf),
     /// Ask for the saves folder's path as text.
-    AskFolderPath,
-    UseFolderPath(String),
+    AskFolderPath(FolderFor),
+    UseFolderPath(FolderFor, String),
+    /// Ask where the game is, for names.
+    PickGameFolder,
     /// Show this Steam user's slots.
     SelectUser(usize),
     Tab(Tab),
@@ -162,6 +176,8 @@ pub struct EditorApp {
     toasts: Toasts,
     /// Set once the person has agreed to close with changes unwritten.
     allow_close: bool,
+    /// The game's own files, for names and limits.
+    game: game::GameFiles,
 }
 
 impl EditorApp {
@@ -171,6 +187,11 @@ impl EditorApp {
             Some(dir) => (vec![dir], false),
             None if options.detect => (crate::slots::default_roots(), true),
             None => (Vec::new(), false),
+        };
+        let game_dir = match options.game_dir {
+            Some(dir) => Some(dir),
+            None if options.detect => crate::gamedata::detect(),
+            None => None,
         };
         let mut app = EditorApp {
             platform,
@@ -186,6 +207,10 @@ impl EditorApp {
             dialog: None,
             toasts: Toasts::default(),
             allow_close: false,
+            game: match game_dir {
+                Some(dir) => game::GameFiles::start(dir),
+                None => game::GameFiles::Missing,
+            },
         };
         if let Some(path) = options.open {
             app.open_path(&path);
@@ -233,8 +258,22 @@ impl EditorApp {
         self.session.as_ref().is_some_and(Session::is_dirty)
     }
 
+    /// Whether anything is still loading in the background. Tests wait for this.
+    pub fn is_settled(&self) -> bool {
+        !self.game.is_loading()
+    }
+
     /// Draws one frame and applies what the person did in it.
     pub fn update(&mut self, ctx: &Context) {
+        if let Some(data) = self.game.poll() {
+            if let Some(session) = &mut self.session {
+                session.set_game(data);
+            }
+        }
+        if self.game.is_loading() {
+            // Keep looking until the names arrive.
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
         let mut actions = Vec::new();
         self.handle_close_request(ctx);
         if self.dialog.is_none() {
@@ -498,8 +537,14 @@ impl EditorApp {
                                     .show(ui, |ui| match self.tab {
                                         Tab::Overview => overview::show(ui, session, actions),
                                         Tab::Nahobino => nahobino::show(ui, session, actions),
-                                        Tab::Demons => demons::show(ui, session),
-                                        Tab::Items => items::show(ui, session, actions),
+                                        Tab::Demons => {
+                                            game::notice(ui, &self.game, actions);
+                                            demons::show(ui, session)
+                                        }
+                                        Tab::Items => {
+                                            game::notice(ui, &self.game, actions);
+                                            items::show(ui, session, actions)
+                                        }
                                         Tab::Backups => backups::show(
                                             ui,
                                             session,
@@ -526,7 +571,10 @@ impl EditorApp {
 
     fn open_slot(&mut self, path: &Path) {
         match Session::open(path) {
-            Ok(session) => {
+            Ok(mut session) => {
+                if let Some(data) = self.game.data() {
+                    session.set_game(data);
+                }
                 self.session = Some(session);
                 self.tab = Tab::Overview;
                 self.dialog = None;
@@ -600,25 +648,62 @@ impl EditorApp {
                     self.apply(ctx, Action::Open(path), time);
                 }
             }
-            Action::AskFolderPath => {
-                let path = self
-                    .browser
-                    .roots
-                    .first()
-                    .map(|d| d.display().to_string())
-                    .unwrap_or_default();
+            Action::AskFolderPath(what) => {
+                let path = match what {
+                    FolderFor::Saves => self.browser.roots.first().cloned(),
+                    FolderFor::Game => None,
+                }
+                .map(|d| d.display().to_string())
+                .unwrap_or_default();
                 ctx.data_mut(|d| d.remove::<bool>(egui::Id::new(dialogs::FOLDER_PATH_FOCUSED)));
-                self.dialog = Some(Dialog::FolderPath { path, error: None });
+                self.dialog = Some(Dialog::FolderPath {
+                    what,
+                    path,
+                    error: None,
+                });
             }
-            Action::UseFolderPath(text) => {
+            Action::UseFolderPath(what, text) => {
                 let var = |name: &str| std::env::var_os(name).map(PathBuf::from);
                 let home = var("HOME").or_else(|| var("USERPROFILE"));
                 let path = typed_path(&text, home.as_deref());
-                if path.exists() {
-                    self.dialog = None;
-                    self.apply(ctx, Action::SetFolder(path), time);
-                } else if let Some(Dialog::FolderPath { error, .. }) = &mut self.dialog {
-                    *error = Some("There is nothing at that path.".to_owned());
+                let problem = match what {
+                    _ if !path.exists() => Some("There is nothing at that path."),
+                    FolderFor::Saves => {
+                        self.dialog = None;
+                        self.apply(ctx, Action::SetFolder(path), time);
+                        None
+                    }
+                    FolderFor::Game => match crate::gamedata::paks_dir(&path) {
+                        Some(paks) => {
+                            self.dialog = None;
+                            self.game = game::GameFiles::start(paks);
+                            None
+                        }
+                        None => Some(
+                            "That folder doesn't hold the game's files. Give the SMT5V folder \
+                             in your Steam library.",
+                        ),
+                    },
+                };
+                if let (Some(problem), Some(Dialog::FolderPath { error, .. })) =
+                    (problem, &mut self.dialog)
+                {
+                    *error = Some(problem.to_owned());
+                }
+            }
+            Action::PickGameFolder => {
+                let picked = self
+                    .platform
+                    .pick_folder("Choose the game's folder (SMT5V)", None);
+                if let Some(picked) = picked {
+                    match crate::gamedata::paks_dir(&picked) {
+                        Some(paks) => self.game = game::GameFiles::start(paks),
+                        None => self.toasts.push(Toast::new(
+                            "That folder doesn't hold the game's files. Choose the SMT5V \
+                             folder in your Steam library.",
+                            Tone::Problem,
+                        )),
+                    }
                 }
             }
             Action::SelectUser(i) => self.browser.selected = i,

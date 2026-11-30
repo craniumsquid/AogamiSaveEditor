@@ -58,6 +58,16 @@ pub struct Harness {
 impl Harness {
     /// The app showing `saves_dir`, keeping backups in `backups_dir`.
     pub fn new(saves_dir: Option<PathBuf>, backups_dir: PathBuf, size: [f32; 2]) -> Harness {
+        Harness::with_game(saves_dir, backups_dir, None, size)
+    }
+
+    /// With the game's folder, for names.
+    pub fn with_game(
+        saves_dir: Option<PathBuf>,
+        backups_dir: PathBuf,
+        game_dir: Option<PathBuf>,
+        size: [f32; 2],
+    ) -> Harness {
         let ctx = Context::default();
         let platform = Rc::new(RefCell::new(PlatformLog::default()));
         let app = EditorApp::new(
@@ -68,6 +78,7 @@ impl Harness {
                 detect: false,
                 open: None,
                 backups_dir: Some(backups_dir),
+                game_dir,
                 now: Some(NOW),
             },
         );
@@ -124,9 +135,17 @@ impl Harness {
         self.time += 1.0 / 60.0;
     }
 
-    /// Runs frames until the layout has stopped moving.
+    /// Runs frames until nothing is loading and the layout has stopped moving.
     pub fn settle(&mut self) {
-        for _ in 0..4 {
+        for _ in 0..3 {
+            self.frame();
+        }
+        let started = std::time::Instant::now();
+        while !self.app.is_settled() && started.elapsed().as_secs() < 20 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            self.frame();
+        }
+        for _ in 0..3 {
             self.frame();
         }
     }

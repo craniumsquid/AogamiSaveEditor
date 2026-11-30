@@ -2,7 +2,7 @@
 //! typing a folder's path, and saying what went wrong.
 
 use super::widgets::{self, Kind};
-use super::{browser, theme, Action};
+use super::{browser, theme, Action, FolderFor};
 use crate::session::Session;
 use eframe::egui::{
     self, Align, Align2, Color32, Context, Frame, Id, Key, Layout, Margin, Order, Rounding, Sense,
@@ -39,6 +39,7 @@ pub enum Dialog {
     Unwritten { then: After },
     /// Asking for the saves folder's path as text.
     FolderPath {
+        what: FolderFor,
         path: String,
         /// Why the last path wasn't taken.
         error: Option<String>,
@@ -86,7 +87,9 @@ pub fn show(
                             confirm_restore(ui, backup, session, actions)
                         }
                         Dialog::Unwritten { .. } => unwritten(ui, session, actions),
-                        Dialog::FolderPath { path, error } => folder_path(ui, path, error, actions),
+                        Dialog::FolderPath { what, path, error } => {
+                            folder_path(ui, *what, path, error, actions)
+                        }
                         Dialog::Problem { title, detail } => problem(ui, title, detail, actions),
                     }
                 });
@@ -139,7 +142,9 @@ fn confirm_write(
     if let Some(session) = session {
         for change in session.changes() {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(change.field.label()).font(theme::semibold(15.0)));
+                ui.label(
+                    egui::RichText::new(session.label(change.field)).font(theme::semibold(15.0)),
+                );
                 if !change.field.tried() {
                     widgets::untried(ui);
                 }
@@ -257,19 +262,34 @@ fn unwritten(ui: &mut Ui, session: Option<&Session>, actions: &mut Vec<Action>) 
     });
 }
 
-fn folder_path(ui: &mut Ui, path: &mut String, error: &Option<String>, actions: &mut Vec<Action>) {
-    title(ui, "Type the saves folder's path");
-    text(
-        ui,
-        "The folder named after your Steam account, the folder that holds it, or a single \
-         slot's file. Pasting a path copied from a file manager works too.",
-        theme::TEXT_SOFT,
-    );
+fn folder_path(
+    ui: &mut Ui,
+    what: FolderFor,
+    path: &mut String,
+    error: &Option<String>,
+    actions: &mut Vec<Action>,
+) {
+    let (heading, explain, hint) = match what {
+        FolderFor::Saves => (
+            "Type the saves folder's path",
+            "The folder named after your Steam account, the folder that holds it, or a single \
+             slot's file. Pasting a path copied from a file manager works too.",
+            "%APPDATA%\\SEGA\\SMT5V\\Steam",
+        ),
+        FolderFor::Game => (
+            "Type the game's path",
+            "The game's folder, SMT5V, in your Steam library: in Steam, right-click the game, \
+             then Manage, then Browse local files, and copy the path from there.",
+            "C:\\Program Files (x86)\\Steam\\steamapps\\common\\SMT5V",
+        ),
+    };
+    title(ui, heading);
+    text(ui, explain, theme::TEXT_SOFT);
     let response = ui.add(
         egui::TextEdit::singleline(path)
             .desired_width(f32::INFINITY)
             .font(theme::body(15.0))
-            .hint_text("%APPDATA%\\SEGA\\SMT5V\\Steam"),
+            .hint_text(hint),
     );
     let focused = Id::new(FOLDER_PATH_FOCUSED);
     if !ui.data(|d| d.get_temp::<bool>(focused).unwrap_or(false)) {
@@ -282,7 +302,7 @@ fn folder_path(ui: &mut Ui, path: &mut String, error: &Option<String>, actions: 
     }
     buttons(ui, |ui| {
         if widgets::button(ui, "Open", Kind::Primary).clicked() || entered {
-            actions.push(Action::UseFolderPath(path.clone()));
+            actions.push(Action::UseFolderPath(what, path.clone()));
         }
         if widgets::button(ui, "Cancel", Kind::Quiet).clicked() {
             actions.push(Action::CloseDialog);

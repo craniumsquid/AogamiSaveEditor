@@ -259,3 +259,74 @@ fn changes_how_many_of_an_item_is_held() {
     assert_eq!(save.item(40), Some(1));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The app showing a sample saves folder, with a sample of the game's files for names.
+fn app_with_game(tag: &str) -> (std::path::PathBuf, Harness) {
+    let dir = temp_dir(tag);
+    sample_saves(&dir.join("saves"));
+    let game = aogami::gamedata::build_sample(&dir.join("steam"), &[5]).unwrap();
+    let ui = Harness::with_game(
+        Some(dir.join("saves")),
+        dir.join("backups"),
+        Some(game),
+        WINDOW,
+    );
+    (dir, ui)
+}
+
+#[test]
+fn names_come_from_the_games_files() {
+    let (dir, mut ui) = app_with_game("names");
+    ui.click("SLOT 07");
+    ui.click("Demons");
+    assert!(ui.sees("Demon 115"));
+    assert!(!ui.sees("the game wasn't found"));
+    ui.click("Items");
+    assert!(ui.sees("Item 1"));
+    assert!(ui.sees("#40 · up to 50"));
+    // Item 1 holds 12, more than its limit of 11 in the sample: the limit never takes
+    // away what is held.
+    assert!(ui.sees("#1 · up to 12"));
+    ui.set_scale(2.0);
+    ui.snapshot("11-items-named");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn adds_an_item_not_held() {
+    let (dir, mut ui) = app_with_game("add");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Items");
+    ui.click_at(
+        ui.find("Search for an item to add, such as Life Stone")
+            .center(),
+    );
+    ui.type_text("item 7");
+    // Items 7 and 70 to 79 match; 7 isn't held. The unused item 5 is never offered.
+    assert!(ui.sees("Item 70"));
+    ui.click_nth("Add", 0);
+    assert_eq!(ui.app.session().unwrap().value(Field::Item(7)), Some(1));
+    ui.set_scale(2.0);
+    ui.snapshot("12-add-item");
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.item(7), Some(1));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn asks_for_the_games_folder_when_it_isnt_found() {
+    let (dir, mut ui) = app("game-folder");
+    ui.click("SLOT 07");
+    ui.click("Items");
+    assert!(ui.sees("the game wasn't found"));
+    assert!(ui.sees("Item #1"));
+    let game = aogami::gamedata::build_sample(&dir.join("steam"), &[]).unwrap();
+    ui.platform.borrow_mut().folder_to_pick = Some(game);
+    ui.click("Choose the game's folder…");
+    assert!(!ui.sees("the game wasn't found"));
+    assert!(ui.sees("Item 1"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

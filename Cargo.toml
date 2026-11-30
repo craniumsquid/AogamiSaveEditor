@@ -29,6 +29,8 @@ anyhow = "1"
 aes = "0.8"
 # The hash at the start of each decrypted save.
 sha1 = "0.10"
+# The game's own files are compressed with Oodle; this decodes it, with nothing from the game.
+oozextract = { version = "0.5.7", default-features = false }
 # The interface.
 eframe = "0.29"
 # The system's folder picker. On Linux it goes through the desktop portal, which needs no

@@ -30,6 +30,9 @@ Any command that reads a save takes the game's encrypted .sav or a decrypted cop
       --backups <folder>         Where backups go (default: the app's own data folder).
   restore <backup> <slot>        Puts a backup back over a slot, backing up what's there.
   sample <out>                   Writes a made-up game save, for trying the tools.
+  game [folder] [save]           Reads item and demon names from the game's own files, from
+                                 its folder or else wherever Steam has it, and with a save,
+                                 names what it holds.
 ";
 
 fn main() {
@@ -99,6 +102,10 @@ fn run(args: Vec<String>) -> Result<()> {
         }
         Some("set") => set(&args[1..]),
         Some("restore") => restore(&arg(1)?, &arg(2)?),
+        Some("game") => game(
+            args.get(1).map(PathBuf::from),
+            args.get(2).map(PathBuf::from),
+        ),
         Some("sample") => create(&arg(1)?, &sample::game_save(&sample::Spec::default())),
         _ => {
             print!("{USAGE}");
@@ -349,5 +356,42 @@ fn restore(backup: &Path, slot: &Path) -> Result<()> {
     let kept = write::overwrite_slot(slot, &opened, &plain, &write::default_backups_dir())?;
     println!("{} restored from {}.", slot.display(), backup.display());
     println!("What it held is backed up at {}.", kept.display());
+    Ok(())
+}
+
+fn game(folder: Option<PathBuf>, save: Option<PathBuf>) -> Result<()> {
+    let folder = match folder {
+        Some(f) => f,
+        None => aogami::gamedata::detect().context("the game wasn't found; give its folder")?,
+    };
+    let data = aogami::gamedata::GameData::load(&folder)?;
+    println!("Read from {}", data.source.display());
+    let items = (0..data.item_count())
+        .filter(|&i| data.item_name(i).is_some())
+        .count();
+    println!("{items} items named of {}", data.item_count());
+    let Some(save) = save else {
+        return Ok(());
+    };
+    let save = open_game(&save)?;
+    println!("\nDemons:");
+    for d in save.demons() {
+        println!(
+            "  {:<20} Lv {}",
+            data.demon_name(d.id as usize).unwrap_or("?"),
+            d.level
+        );
+    }
+    println!("\nItems:");
+    for (id, n) in save.held_items() {
+        let limit = data
+            .item_limit(id)
+            .map(|l| format!(" (of {l})"))
+            .unwrap_or_default();
+        println!(
+            "  #{id:<4} {:<32} × {n}{limit}",
+            data.item_name(id).unwrap_or("?")
+        );
+    }
     Ok(())
 }
