@@ -48,8 +48,8 @@ Built, and checked against real saves (see Status); no edit has been tried in th
 To finish Phase 0:
 
 1. ~~Run the checks on real saves.~~ Done on one player's 20 slots and both settings files.
-   Still to check: a Canon of Vengeance save (all 20 read as canon 1, Creation, if `0x53a`
-   means what the notes say), Hard and Safety difficulty, and New Game+.
+   A Canon of Vengeance save on Hard has since confirmed the canon byte and the difficulty.
+   Still to check: Safety and Casual difficulty, and New Game+.
 2. ~~Change Macca with `aogami-cli set` and load the slot in the game.~~ Done: the slot
    loaded with the new amount, which proves the whole write path.
 3. Find out whether Steam Cloud keeps a slot written while the game is closed. The folder is
@@ -102,9 +102,9 @@ its own piece of work; the tabs show IDs until it is done.
 
 ## Status
 
-Phase 0 is built and passes its tests on saves made in code and on real saves: 20 game
-saves, from level 4 to 74 and 31 minutes to 21 hours of play, `SysSave.sav` and
-`SysSaveLocal.sav`, all at game build Unreal 4.27.2.
+Phase 0 is built and passes its tests on saves made in code and on real saves: 20 Canon of
+Creation saves on Normal, from level 4 to 74 and 31 minutes to 21 hours of play, a Canon of
+Vengeance save on Hard, `SysSave.sav` and `SysSaveLocal.sav`.
 
 - Every file decrypts, and encrypts back byte for byte; every hash matches; every Unreal
   header writes back byte for byte.

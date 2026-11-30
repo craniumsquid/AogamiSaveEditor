@@ -50,6 +50,14 @@ pub struct GameSave {
     pub payload_at: usize,
 }
 
+pub fn canon_name(value: u64) -> &'static str {
+    match value {
+        1 => "Canon of Creation",
+        2 => "Canon of Vengeance",
+        _ => "unknown",
+    }
+}
+
 pub fn difficulty_name(value: u64) -> &'static str {
     match value {
         0 => "Safety",

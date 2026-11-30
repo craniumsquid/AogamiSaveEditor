@@ -2,7 +2,7 @@
 //! edits the app will make. Run it without arguments for its commands.
 
 use anyhow::{bail, Context, Result};
-use aogami::game::{difficulty_name, GameSave, Value};
+use aogami::game::{canon_name, difficulty_name, GameSave, Value};
 use aogami::gvas::Header;
 use aogami::slots::{self, Kind};
 use aogami::{container, diff, layout, sample, time, write};
@@ -223,6 +223,7 @@ fn fields(path: &Path) -> Result<()> {
         let value = save.get(f);
         let extra = match (f.key, &value) {
             ("difficulty", Value::Int(n)) => format!(" ({})", difficulty_name(*n)),
+            ("canon", Value::Int(n)) => format!(" ({})", canon_name(*n)),
             ("save_time", Value::Int(n)) => format!(" ({})", time::format(time::from_ticks(*n))),
             ("play_time", Value::Int(n)) => format!(" ({})", time::play_time(*n)),
             _ => String::new(),

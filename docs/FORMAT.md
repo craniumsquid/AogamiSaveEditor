@@ -55,7 +55,7 @@ in each save before it reads anything by offset.
 | `0x4f4` | Time saved, Unreal `FDateTime` (100 ns ticks since 0001-01-01) | verified |
 | `0x4fc` | Difficulty: 0 Safety, 1 Casual, 2 Normal, 3 Hard | verified |
 | `0x502`, `0x503` | Copies of cycles and endings | verified |
-| `0x53a` | Canon: 1 Creation, 2 Vengeance | inferred |
+| `0x53a` | Canon: 1 Creation, 2 Vengeance | verified (here, see below) |
 | `0x5d0` | Play time, seconds, u32 | verified |
 | `0x988..0x9b8` | Nahobino stats: natural, bonuses, current; 8 u16 each (HP, MP, St, Vi, Ma, Ag, Lu, unused) | verified |
 | `0x9bc`, `0x9be` | Current HP and MP | verified |
@@ -89,8 +89,8 @@ offsets for Macca, Glory and items don't: they appear to assume the original gam
 
 ## Checked against real saves
 
-One player's 20 slots (levels 4 to 74, 31 minutes to 21 hours of play, Normal, all with canon
-`1`) and both settings files:
+One player's 20 Canon of Creation slots (levels 4 to 74, 31 minutes to 21 hours of play,
+Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both settings files:
 
 - All decrypt and encrypt back byte for byte; every hash matches; every header writes back
   byte for byte, with engine `4.27.2-0+++UE4+Release-4.27`, save game version 2, package
@@ -105,6 +105,13 @@ One player's 20 slots (levels 4 to 74, 31 minutes to 21 hours of play, Normal, a
 - `0x9c0` is 38,890 at level 67 and 9,722 at level 74: not the total experience. Probably
   experience within the current level.
 - The save time at `0x4f4` is the local time of the computer that saved.
+- `0x53a` is `1` in every Creation save and `2` in the Vengeance save: it is the canon.
+  `0x69ca2`, published as splitting the same way, is `0xf0` in the Vengeance save but goes
+  from `0x28` to `0x2f` within Creation, so it is story progress, not the canon.
+- `0x4fc` is `3` in the Hard save and `2` in the Normal ones, as published. The bytes at
+  `0x28`, published as a second value that changes with difficulty, are `dce0b640` in every
+  save, Hard and Normal alike; they are in the unhashed prefix and their meaning is unknown.
+- `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
 ## Tried in the game
 

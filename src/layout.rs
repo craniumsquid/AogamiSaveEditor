@@ -118,8 +118,8 @@ pub const FIELDS: &[FieldDef] = &[
     field("save_time", "Time saved", 0x4f4, Ty::U64, Verified, false,
         "An Unreal FDateTime: 100 ns ticks since 1 January 0001."),
     field("difficulty", "Difficulty", 0x4fc, Ty::U8, Verified, false,
-        "0 Safety, 1 Casual, 2 Normal, 3 Hard. A second value at 0x28 also changes with \
-         difficulty and isn't understood, so this stays read only."),
+        "0 Safety, 1 Casual, 2 Normal, 3 Hard. Read only: whether the game takes a change \
+         here hasn't been tried."),
     field("cycles_copy", "Cycles (header copy)", 0x502, Ty::U8, Verified, false,
         "Kept equal to `cycles`."),
     field("endings_copy", "Endings (header copy)", 0x503, Ty::U8, Verified, false,
@@ -128,8 +128,8 @@ pub const FIELDS: &[FieldDef] = &[
     field("cleared", "Cleared", 0x528, Ty::U8, Inferred, false, ""),
     field("dlc", "DLC flags", 0x529, Ty::U8, Verified, false,
         "The game sets these from the DLC installed when it starts."),
-    field("canon", "Canon", 0x53a, Ty::U8, Inferred, false,
-        "1 Creation, 2 Vengeance. Seen to hold in every save, never tried by editing."),
+    field("canon", "Canon", 0x53a, Ty::U8, Verified, false,
+        "1 Creation, 2 Vengeance. Read only: the canon is a whole route, not a setting."),
     field("play_time", "Play time (seconds)", 0x5d0, Ty::U32, Verified, true, ""),
     field("hp_natural", "HP (natural)", 0x988, Ty::U16, Verified, false,
         "Natural stats are the level's own plus points assigned. The game recalculates them \
@@ -165,7 +165,8 @@ pub const FIELDS: &[FieldDef] = &[
         "Changing it leaves the natural stats at the old level's."),
     field("stat_points", "Stat points", 0x9ca, Ty::U16, Verified, false,
         "Published as points waiting to be assigned, but in real saves it grows with level \
-         (1 at level 4, 98 at level 74), so it looks like the points granted so far."),
+         (0 at level 3, 1 at level 4, 98 at level 74), so it looks like the points granted \
+         so far."),
     field("first_name", "First name", 0x9d0, Ty::Utf16(16), Verified, false, ""),
     field("last_name", "Last name", 0x9e8, Ty::Utf16(16), Verified, false, ""),
     field("full_name", "Full name", 0xa10, Ty::Utf16(40), Verified, false, ""),
