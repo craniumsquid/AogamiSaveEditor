@@ -118,6 +118,10 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
 - A demon's stats (record `+0x00` natural, `+0x10` bonuses, `+0x20` totals) are natural plus
   bonuses in all 155 demons in the 21 saves, apart from one demon's MP, 30% higher in two
   saves: a passive skill.
+- Skills (`0xa38` for the Nahobino, `+0x78` in a demon's record): 8 × (u32 how learned, u32
+  ID). In all 176 lists in 21 saves, skills are packed from the first slot, none twice, and
+  every one is allowed by the game's `SkillData` for its holder, the Nahobino's all marked
+  learned (1). A skill's name is row `ID − 1` of `SkillName`.
 - `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
 ## The game's own files

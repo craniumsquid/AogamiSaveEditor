@@ -7,7 +7,7 @@
 //! [`crate::write::overwrite_slot`]: a backup first, then the slot, then a check.
 
 use crate::container;
-use crate::game::GameSave;
+use crate::game::{GameSave, SkillHolder, LEARNED};
 use crate::gamedata::GameData;
 use crate::layout::{self, demon, items, stats, FieldDef};
 use crate::slots::Summary;
@@ -34,13 +34,25 @@ pub enum Field {
     Item(usize),
     /// A demon's stat total: its slot in the demon table, and the stat (2 Strength to 6 Luck).
     DemonStat(usize, usize),
+    /// A skill slot, held as how it was learned (high 32 bits) and the skill's ID (low).
+    Skill(SkillHolder, usize),
+}
+
+/// A skill slot as a field's value.
+pub fn skill_value(learn: u32, id: u32) -> u64 {
+    ((learn as u64) << 32) | id as u64
+}
+
+/// A skill slot's value as (how learned, skill ID).
+pub fn skill_parts(value: u64) -> (u32, u32) {
+    ((value >> 32) as u32, value as u32)
 }
 
 impl Field {
     pub fn def(self) -> Option<&'static FieldDef> {
         match self {
             Field::Value(key) => layout::field_named(key),
-            Field::Item(_) | Field::DemonStat(..) => None,
+            Field::Item(_) | Field::DemonStat(..) | Field::Skill(..) => None,
         }
     }
 
@@ -51,6 +63,7 @@ impl Field {
             Field::DemonStat(slot, stat) => {
                 format!("Demon slot {slot}: {}", demon::STAT_NAMES[stat])
             }
+            Field::Skill(_, i) => format!("Skill {}", i + 1),
         }
     }
 
@@ -62,6 +75,7 @@ impl Field {
             Field::Item(_) => true,
             // Pixie's Magic and Slime's Vitality, raised to 20, loaded in the game.
             Field::DemonStat(..) => true,
+            Field::Skill(..) => false,
         }
     }
 
@@ -129,11 +143,23 @@ impl Session {
             .map(|f| match f {
                 Field::Value(key) => (f, save.int(key)),
                 // `value_fields` only gives single values.
-                Field::Item(_) | Field::DemonStat(..) => unreachable!(),
+                _ => unreachable!(),
             })
             .collect();
         for id in (0..items::COUNT).filter(|&id| items::kind(id).editable()) {
             values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
+        }
+        let holders = std::iter::once(SkillHolder::Nahobino).chain(
+            save.demons()
+                .into_iter()
+                .map(|d| SkillHolder::Demon(d.slot)),
+        );
+        for holder in holders {
+            for i in 0..layout::SKILL_SLOTS {
+                if let Some((learn, id)) = save.skill_slot(holder, i) {
+                    values.insert(Field::Skill(holder, i), skill_value(learn, id));
+                }
+            }
         }
         for d in save.demons() {
             for stat in demon::EDITABLE_STATS {
@@ -172,6 +198,9 @@ impl Session {
             (Field::DemonStat(slot, stat), _) => {
                 format!("{}: {}", self.demon_label(slot), demon::STAT_NAMES[stat])
             }
+            (Field::Skill(holder, i), _) => {
+                format!("{}: skill {}", self.holder_label(holder), i + 1)
+            }
             _ => field.label(),
         }
     }
@@ -194,6 +223,128 @@ impl Session {
         let game = self.game().and_then(|g| g.item_limit(id)).map(u64::from);
         game.unwrap_or(items::MAX)
             .max(self.original(Field::Item(id)))
+    }
+
+    /// A value as the panels show it: a skill by name, a number grouped by thousands.
+    pub fn value_text(&self, field: Field, value: u64) -> String {
+        match field {
+            Field::Skill(..) => match skill_parts(value).1 {
+                0 => "none".to_owned(),
+                id => self.skill_label(id),
+            },
+            _ => crate::ui::widgets::grouped(value),
+        }
+    }
+
+    pub fn holder_label(&self, holder: SkillHolder) -> String {
+        match holder {
+            SkillHolder::Nahobino => "Nahobino".to_owned(),
+            SkillHolder::Demon(slot) => self.demon_label(slot),
+        }
+    }
+
+    /// A holder's skill slots as they are now, as (how learned, skill ID).
+    pub fn skills(&self, holder: SkillHolder) -> [(u32, u32); layout::SKILL_SLOTS] {
+        std::array::from_fn(|i| skill_parts(self.value(Field::Skill(holder, i)).unwrap_or(0)))
+    }
+
+    /// The skills a holder may be given that it doesn't have, by name. Empty until the game's
+    /// files are read.
+    pub fn offerable_skills(&self, holder: SkillHolder) -> Vec<(u32, String)> {
+        let Some(game) = self.game() else {
+            return Vec::new();
+        };
+        let demon = match holder {
+            SkillHolder::Nahobino => None,
+            SkillHolder::Demon(slot) => Some(
+                self.save
+                    .demons()
+                    .into_iter()
+                    .find(|d| d.slot == slot)
+                    .map_or(0, |d| d.id),
+            ),
+        };
+        let held = self.skills(holder);
+        game.skills_for(demon)
+            .into_iter()
+            .filter(|(id, _)| !held.iter().any(|&(_, h)| h == *id))
+            .map(|(id, name)| (id, name.to_owned()))
+            .collect()
+    }
+
+    /// Sets all of a holder's skill slots as one step of undo. Skills stay packed from the
+    /// first slot, with no skill twice, as the game keeps them.
+    fn set_skills(&mut self, holder: SkillHolder, slots: Vec<(u32, u32)>, time: f64) {
+        let mut packed: Vec<(u32, u32)> = Vec::new();
+        for (learn, id) in slots {
+            if id != 0 && !packed.iter().any(|&(_, h)| h == id) {
+                packed.push((learn, id));
+            }
+        }
+        packed.truncate(layout::SKILL_SLOTS);
+        let before = self.skills(holder);
+        let edits = (0..layout::SKILL_SLOTS)
+            .map(|i| {
+                let (learn, id) = packed.get(i).copied().unwrap_or((before[i].0, 0));
+                let field = Field::Skill(holder, i);
+                let now = skill_value(before[i].0, before[i].1);
+                (field, now, skill_value(learn, id))
+            })
+            .collect();
+        self.record(edits, time);
+        if let Some(step) = self.undo.last_mut() {
+            step.at = f64::NEG_INFINITY;
+        }
+    }
+
+    /// Gives a holder a skill in its first empty slot.
+    pub fn add_skill(&mut self, holder: SkillHolder, id: u32, time: f64) {
+        let mut slots = self.skills(holder).to_vec();
+        if let Some(empty) = slots.iter_mut().find(|s| s.1 == 0) {
+            *empty = (LEARNED, id);
+        }
+        self.set_skills(holder, slots, time);
+    }
+
+    /// Puts a skill in place of the one in slot `i`.
+    pub fn replace_skill(&mut self, holder: SkillHolder, i: usize, id: u32, time: f64) {
+        let mut slots = self.skills(holder).to_vec();
+        if let Some(slot) = slots.get_mut(i) {
+            *slot = (LEARNED, id);
+        }
+        self.set_skills(holder, slots, time);
+    }
+
+    /// Takes away the skill in slot `i`; the ones after it move up.
+    pub fn remove_skill(&mut self, holder: SkillHolder, i: usize, time: f64) {
+        let mut slots = self.skills(holder).to_vec();
+        if i < slots.len() {
+            slots.remove(i);
+        }
+        self.set_skills(holder, slots, time);
+    }
+
+    /// Puts all of a holder's skills back as the slot has them.
+    pub fn revert_skills(&mut self, holder: SkillHolder, time: f64) {
+        let slots = (0..layout::SKILL_SLOTS)
+            .map(|i| skill_parts(self.original(Field::Skill(holder, i))))
+            .collect::<Vec<_>>();
+        let before = self.skills(holder);
+        let edits = slots
+            .iter()
+            .enumerate()
+            .map(|(i, &(learn, id))| {
+                (
+                    Field::Skill(holder, i),
+                    skill_value(before[i].0, before[i].1),
+                    skill_value(learn, id),
+                )
+            })
+            .collect();
+        self.record(edits, time);
+        if let Some(step) = self.undo.last_mut() {
+            step.at = f64::NEG_INFINITY;
+        }
     }
 
     /// What to call a skill: its name, or its number in the game's tables.
@@ -239,6 +390,10 @@ impl Session {
                 .save
                 .demon_stat(slot, stat)
                 .map_or(0, |(_, _, total)| total),
+            Field::Skill(holder, i) => self
+                .save
+                .skill_slot(holder, i)
+                .map_or(0, |(learn, id)| skill_value(learn, id)),
         }
     }
 
@@ -257,6 +412,7 @@ impl Session {
                 let natural = self.save.demon_stat(slot, stat).map_or(0, |(n, _, _)| n);
                 natural..=stats::MAX
             }
+            Field::Skill(..) => 0..=u64::MAX,
         }
     }
 
@@ -372,6 +528,10 @@ impl Session {
                 }
                 Field::Item(id) => save.set_item(id, change.after.min(255) as u8)?,
                 Field::DemonStat(slot, stat) => save.set_demon_stat(slot, stat, change.after)?,
+                Field::Skill(holder, i) => {
+                    let (learn, id) = skill_parts(change.after);
+                    save.set_skill_slot(holder, i, learn, id)?
+                }
             }
         }
         Ok(save)

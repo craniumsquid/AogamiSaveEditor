@@ -20,6 +20,7 @@ pub mod theme;
 pub mod toast;
 pub mod widgets;
 
+use crate::game::SkillHolder;
 use crate::session::{Field, Session};
 use browser::BrowserState;
 use dialogs::{After, Dialog};
@@ -84,6 +85,8 @@ impl Tab {
         match field {
             Field::Item(_) => Tab::Items,
             Field::DemonStat(..) => Tab::Demons,
+            Field::Skill(SkillHolder::Nahobino, _) => Tab::Nahobino,
+            Field::Skill(..) => Tab::Demons,
             f if f.is_stat() => Tab::Nahobino,
             _ => Tab::Overview,
         }
@@ -149,6 +152,12 @@ pub enum Action {
     Set(Field, u64),
     Revert(Field),
     RevertAll,
+    /// Choose a skill for a holder: to replace the one in a slot, or (`None`) to add.
+    AskSkill(SkillHolder, Option<usize>),
+    /// Give a holder this skill, in place of the one in a slot or (`None`) added.
+    SetSkill(SkillHolder, Option<usize>, u32),
+    RemoveSkill(SkillHolder, usize),
+    RevertSkills(SkillHolder),
     Undo,
     Redo,
     ToggleChanges,
@@ -399,7 +408,7 @@ impl EditorApp {
                             {
                                 actions.push(Action::AskWrite);
                             }
-                            let count = session.changes().len();
+                            let count = changes::entries(session).len();
                             let label = match count {
                                 0 => "Changes".to_owned(),
                                 n => format!("Changes  {n}"),
@@ -457,7 +466,7 @@ impl EditorApp {
                             ui.add_space(16.0);
                             slot_card(ui, session);
                             ui.add_space(6.0);
-                            let n = changes.len();
+                            let n = changes::entries(session).len();
                             if n > 0 {
                                 ui.label(
                                     egui::RichText::new(format!(
@@ -723,6 +732,33 @@ impl EditorApp {
             Action::RevertAll => {
                 if let Some(session) = &mut self.session {
                     session.revert_all(time);
+                }
+            }
+            Action::AskSkill(holder, slot) => {
+                ctx.data_mut(|d| d.remove::<bool>(egui::Id::new(dialogs::SKILL_SEARCH_FOCUSED)));
+                self.dialog = Some(Dialog::Skill {
+                    holder,
+                    slot,
+                    query: String::new(),
+                });
+            }
+            Action::SetSkill(holder, slot, id) => {
+                self.dialog = None;
+                if let Some(session) = &mut self.session {
+                    match slot {
+                        Some(i) => session.replace_skill(holder, i, id, time),
+                        None => session.add_skill(holder, id, time),
+                    }
+                }
+            }
+            Action::RemoveSkill(holder, i) => {
+                if let Some(session) = &mut self.session {
+                    session.remove_skill(holder, i, time);
+                }
+            }
+            Action::RevertSkills(holder) => {
+                if let Some(session) = &mut self.session {
+                    session.revert_skills(holder, time);
                 }
             }
             Action::Undo => {

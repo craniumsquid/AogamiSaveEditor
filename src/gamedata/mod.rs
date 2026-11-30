@@ -9,6 +9,7 @@
 //! | `L10N/en/Blueprints/Gamedata/BinTable/Item/ItemName` | A name per item ID, in ID order |
 //! | `L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName` | A name per demon ID |
 //! | `L10N/en/Blueprints/Gamedata/BinTable/Battle/Skill/SkillName` | A name per skill: row `n` is skill ID `n + 1` |
+//! | `Blueprints/Gamedata/BinTable/Battle/Skill/SkillData` | Each skill's details. Action skills in tables 0 (IDs 1–400) and 6 (801–950), 196-byte rows; passive skills in table 1 (401–800), 108-byte rows. ID at `+0x20`; who may have it, an i32, at `+0x38` (action) or `+0x2c` (passive): see [`SkillOwner`] |
 //! | `Blueprints/Gamedata/BinTable/Item/ItemTable` | Item limits: consumables in table 0 (ID at `+0x10`, limit at `+0x3a`), key items in table 3 (ID at `+0`, limit at `+5`) |
 
 pub mod pak;
@@ -24,6 +25,46 @@ const ITEM_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Item/ItemName.uex
 const DEMON_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName.uexp";
 const ITEM_TABLE: &str = "Blueprints/Gamedata/BinTable/Item/ItemTable.uexp";
 const SKILL_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Battle/Skill/SkillName.uexp";
+const SKILL_DATA: &str = "Blueprints/Gamedata/BinTable/Battle/Skill/SkillData.uexp";
+
+/// Who may have a skill, as the game's skill table says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkillOwner {
+    /// Anyone: the table's 0.
+    Anyone,
+    /// The Nahobino only (-1), such as Sakanagi and Rooted Soul.
+    Nahobino,
+    /// Demons only, by special means (-2): Inspiring Leader, which a Hell Biker in a real save
+    /// has.
+    Demons,
+    /// Enemies' actions (-3), such as Escape, and enemies' versions of skills.
+    Enemies,
+    /// One demon, by its ID, such as Amanozako's Heavenly Counter.
+    Demon(u16),
+}
+
+impl SkillOwner {
+    fn from_table(value: i32) -> SkillOwner {
+        match value {
+            0 => SkillOwner::Anyone,
+            -1 => SkillOwner::Nahobino,
+            -2 => SkillOwner::Demons,
+            n if n > 0 && n <= u16::MAX as i32 => SkillOwner::Demon(n as u16),
+            _ => SkillOwner::Enemies,
+        }
+    }
+
+    /// Whether the Nahobino (`None`) or the demon with this ID may have the skill.
+    pub fn allows(self, demon: Option<u16>) -> bool {
+        match (self, demon) {
+            (SkillOwner::Anyone, _) => true,
+            (SkillOwner::Nahobino, None) => true,
+            (SkillOwner::Demons, Some(_)) => true,
+            (SkillOwner::Demon(owner), Some(id)) => owner == id,
+            _ => false,
+        }
+    }
+}
 
 /// The game's folder name in a Steam library.
 pub const FOLDER: &str = "SMT5V";
@@ -37,6 +78,7 @@ pub struct GameData {
     demon_names: Vec<String>,
     /// Row `n` is skill ID `n + 1`.
     skill_names: Vec<String>,
+    skill_owners: HashMap<u32, SkillOwner>,
     item_limits: HashMap<usize, u8>,
 }
 
@@ -145,6 +187,24 @@ impl GameData {
         if skill_names.len() < 400 {
             bail!("the game names only {} skills", skill_names.len());
         }
+        let skill_data = read(SKILL_DATA)?;
+        let skill_tables = tables::tbcr(&skill_data)?;
+        let mut skill_owners = HashMap::new();
+        for (table, owner_at) in [(0, 0x38), (6, 0x38), (1, 0x2c)] {
+            let Some(t) = skill_tables.get(table) else {
+                bail!("the skill table has no table {table}");
+            };
+            for row in &t.rows {
+                let (Some(id), Some(owner)) =
+                    (row.get(0x20..0x24), row.get(owner_at..owner_at + 4))
+                else {
+                    bail!("the skill table's rows are too short");
+                };
+                let id = u32::from_le_bytes(id.try_into().expect("four bytes"));
+                let owner = i32::from_le_bytes(owner.try_into().expect("four bytes"));
+                skill_owners.insert(id, SkillOwner::from_table(owner));
+            }
+        }
         let item_table = read(ITEM_TABLE)?;
         let tables = tables::tbcr(&item_table)?;
         let mut item_limits = HashMap::new();
@@ -169,6 +229,7 @@ impl GameData {
             item_names,
             demon_names,
             skill_names,
+            skill_owners,
             item_limits,
         })
     }
@@ -186,6 +247,23 @@ impl GameData {
     pub fn skill_name(&self, id: u32) -> Option<&str> {
         let row = (id as usize).checked_sub(1)?;
         self.skill_names.get(row).and_then(|s| tables::used(s))
+    }
+
+    /// Who may have a skill, where the game's table says.
+    pub fn skill_owner(&self, id: u32) -> Option<SkillOwner> {
+        self.skill_owners.get(&id).copied()
+    }
+
+    /// The skills the Nahobino (`None`) or the demon with this ID may be given, by name.
+    pub fn skills_for(&self, demon: Option<u16>) -> Vec<(u32, &str)> {
+        let mut out: Vec<(u32, &str)> = self
+            .skill_owners
+            .iter()
+            .filter(|(_, owner)| owner.allows(demon))
+            .filter_map(|(&id, _)| Some((id, self.skill_name(id)?)))
+            .collect();
+        out.sort_by(|a, b| a.1.cmp(b.1).then(a.0.cmp(&b.0)));
+        out
     }
 
     /// How many of an item the game lets the player hold, where its table says.
@@ -236,6 +314,30 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
         .collect();
     // Skill IDs start at 1, so row 0 is skill 1.
     let skills: Vec<String> = (1..=950).map(|i| format!("Skill {i}")).collect();
+    // Who may have each skill: skill 3 is the Nahobino's, 4 is Demon 115's, 5 is an enemy's,
+    // and the rest anyone's.
+    let owner = |id: u32| -> i32 {
+        match id {
+            3 => -1,
+            4 => 115,
+            5 => -3,
+            _ => 0,
+        }
+    };
+    let skill_rows = |ids: std::ops::RangeInclusive<u32>, size: usize, owner_at: usize| {
+        ids.map(|id| {
+            let mut row = vec![0u8; size];
+            row[0x20..0x24].copy_from_slice(&id.to_le_bytes());
+            row[owner_at..owner_at + 4].copy_from_slice(&owner(id).to_le_bytes());
+            row
+        })
+        .collect::<Vec<_>>()
+    };
+    let mut skill_tables: Vec<(usize, Vec<Vec<u8>>)> = vec![(4, vec![]); 8];
+    skill_tables[0] = (196, skill_rows(1..=400, 196, 0x38));
+    skill_tables[1] = (108, skill_rows(401..=800, 108, 0x2c));
+    skill_tables[6] = (196, skill_rows(801..=950, 196, 0x38));
+    let skill_data = tables::build_tbcr(0x25, &skill_tables);
     let item_table = tables::build_tbcr(
         0x25,
         &[
@@ -250,6 +352,7 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
         (ITEM_NAMES, tables::build_texts(&refs(&items))),
         (DEMON_NAMES, tables::build_texts(&refs(&demons))),
         (SKILL_NAMES, tables::build_texts(&refs(&skills))),
+        (SKILL_DATA, skill_data),
         (ITEM_TABLE, item_table),
     ];
     let paks = dir.join(FOLDER).join("Project/Content/Paks");
@@ -282,6 +385,12 @@ mod tests {
             assert_eq!(data.item_limit(300), None);
             assert_eq!(data.skill_name(1), Some("Skill 1"));
             assert_eq!(data.skill_name(0), None);
+            assert_eq!(data.skill_owner(4), Some(SkillOwner::Demon(115)));
+            let nahobino: Vec<u32> = data.skills_for(None).iter().map(|s| s.0).collect();
+            assert!(nahobino.contains(&3) && !nahobino.contains(&4) && !nahobino.contains(&5));
+            let demon: Vec<u32> = data.skills_for(Some(115)).iter().map(|s| s.0).collect();
+            assert!(!demon.contains(&3) && demon.contains(&4) && !demon.contains(&5));
+            assert!(!data.skills_for(Some(7)).iter().any(|s| s.0 == 4));
         }
         assert!(GameData::load(&dir.join("nowhere")).is_err());
         std::fs::remove_dir_all(&dir).unwrap();

@@ -41,6 +41,17 @@ pub struct Demon {
     pub skills: Vec<u32>,
 }
 
+/// Whose skills: the Nahobino's, or the demon's in a slot of the demon table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum SkillHolder {
+    Nahobino,
+    Demon(usize),
+}
+
+/// How a skill was learned, as the save records it: 0 the holder's own, 1 learned later.
+/// Skills the editor gives are marked learned, as the Nahobino's all are in real saves.
+pub const LEARNED: u32 = 1;
+
 #[derive(Clone, Debug)]
 pub struct GameSave {
     /// The whole decrypted file, hash included.
@@ -208,6 +219,38 @@ impl GameSave {
                 })
             })
             .collect()
+    }
+
+    fn skills_at(&self, holder: SkillHolder) -> Result<usize> {
+        Ok(match holder {
+            SkillHolder::Nahobino => layout::NAHOBINO_SKILLS,
+            SkillHolder::Demon(slot) => self.demon_at(slot)? + demon::SKILLS,
+        })
+    }
+
+    /// A skill slot as (how learned, skill ID); ID 0 is an empty slot.
+    pub fn skill_slot(&self, holder: SkillHolder, i: usize) -> Option<(u32, u32)> {
+        if i >= layout::SKILL_SLOTS {
+            return None;
+        }
+        let at = self.skills_at(holder).ok()? + i * 8;
+        Some((self.uint(at, 4) as u32, self.uint(at + 4, 4) as u32))
+    }
+
+    pub fn set_skill_slot(
+        &mut self,
+        holder: SkillHolder,
+        i: usize,
+        learn: u32,
+        id: u32,
+    ) -> Result<()> {
+        if i >= layout::SKILL_SLOTS {
+            bail!("there are {} skill slots", layout::SKILL_SLOTS);
+        }
+        let at = self.skills_at(holder)? + i * 8;
+        self.put_uint(at, 4, learn as u64);
+        self.put_uint(at + 4, 4, id as u64);
+        Ok(())
     }
 
     /// The Nahobino's skill IDs, by slot, 0 for an empty slot.

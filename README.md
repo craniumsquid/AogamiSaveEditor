@@ -15,6 +15,8 @@ Steam Deck.
 - **Items**: how many of each consumable and relic, up to the most the game lets you carry,
   and adding ones you don't have, searched by name.
 - **Demons' stats**: Strength, Vitality, Magic, Agility and Luck, the same way.
+- **Skills**, the Nahobino's and each demon's: change, take away or add, from the skills
+  the game lets each have. Not yet tried in the game, so marked UNTRIED.
 
 Each of these has been changed in a save that then loaded in the game with the new value.
 Anything added later is marked **UNTRIED** until it has been. The app also shows the demons, the canon, difficulty and play time, and the save file's details.

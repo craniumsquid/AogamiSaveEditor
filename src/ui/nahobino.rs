@@ -39,7 +39,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     ui.add_space(12.0);
     widgets::card(ui, |ui| {
         ui.set_width(ui.available_width());
-        super::skills::show(ui, session, save.nahobino_skills());
+        super::skills::show(ui, session, crate::game::SkillHolder::Nahobino, actions);
     });
     ui.add_space(12.0);
     widgets::card(ui, |ui| {

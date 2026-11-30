@@ -3,6 +3,7 @@
 
 use super::widgets::{self, Kind};
 use super::{browser, theme, Action, FolderFor};
+use crate::game::SkillHolder;
 use crate::session::Session;
 use eframe::egui::{
     self, Align, Align2, Color32, Context, Frame, Id, Key, Layout, Margin, Order, Rounding, Sense,
@@ -12,6 +13,10 @@ use std::path::PathBuf;
 
 /// Remembers that the path box has had the cursor put in it, so it is done once.
 pub const FOLDER_PATH_FOCUSED: &str = "folder-path-focused";
+/// The same for the skill search.
+pub const SKILL_SEARCH_FOCUSED: &str = "skill-search-focused";
+/// How many matching skills the skill dialog shows at once.
+const SKILLS_SHOWN: usize = 14;
 
 /// What to do once the person has dealt with their unwritten changes.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,6 +49,12 @@ pub enum Dialog {
         /// Why the last path wasn't taken.
         error: Option<String>,
     },
+    /// Choosing a skill for a holder, to replace one (`slot`) or to add.
+    Skill {
+        holder: SkillHolder,
+        slot: Option<usize>,
+        query: String,
+    },
     /// Something could not be done.
     Problem { title: String, detail: String },
 }
@@ -75,7 +86,7 @@ pub fn show(
                 .inner_margin(Margin::same(24.0))
                 .show(ui, |ui| {
                     ui.set_width(match dialog {
-                        Dialog::FolderPath { .. } => 640.0,
+                        Dialog::FolderPath { .. } | Dialog::Skill { .. } => 640.0,
                         _ => 480.0,
                     });
                     ui.spacing_mut().item_spacing.y = 10.0;
@@ -90,6 +101,11 @@ pub fn show(
                         Dialog::FolderPath { what, path, error } => {
                             folder_path(ui, *what, path, error, actions)
                         }
+                        Dialog::Skill {
+                            holder,
+                            slot,
+                            query,
+                        } => skill(ui, *holder, *slot, query, session, actions),
                         Dialog::Problem { title, detail } => problem(ui, title, detail, actions),
                     }
                 });
@@ -140,18 +156,16 @@ fn confirm_write(
     let slot = slot_of(session);
     title(ui, &format!("Write to {slot}?"));
     if let Some(session) = session {
-        for change in session.changes() {
-            ui.horizontal(|ui| {
-                ui.label(
-                    egui::RichText::new(session.label(change.field)).font(theme::semibold(15.0)),
-                );
-                if !change.field.tried() {
+        for entry in super::changes::entries(session) {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(egui::RichText::new(&entry.label).font(theme::semibold(15.0)));
+                if !entry.tried {
                     widgets::untried(ui);
                 }
-                ui.label(egui::RichText::new(widgets::grouped(change.before)).color(theme::MUTED));
+                ui.label(egui::RichText::new(&entry.before).color(theme::MUTED));
                 ui.label(egui::RichText::new("➡").color(theme::MUTED));
                 ui.label(
-                    egui::RichText::new(widgets::grouped(change.after))
+                    egui::RichText::new(&entry.after)
                         .font(theme::semibold(15.0))
                         .color(theme::CHANGED),
                 );
@@ -233,7 +247,7 @@ fn confirm_restore(
 }
 
 fn unwritten(ui: &mut Ui, session: Option<&Session>, actions: &mut Vec<Action>) {
-    let count = session.map_or(0, |s| s.changes().len());
+    let count = session.map_or(0, |s| super::changes::entries(s).len());
     title(ui, "Write your changes first?");
     text(
         ui,
@@ -304,6 +318,95 @@ fn folder_path(
         if widgets::button(ui, "Open", Kind::Primary).clicked() || entered {
             actions.push(Action::UseFolderPath(what, path.clone()));
         }
+        if widgets::button(ui, "Cancel", Kind::Quiet).clicked() {
+            actions.push(Action::CloseDialog);
+        }
+    });
+}
+
+fn skill(
+    ui: &mut Ui,
+    holder: SkillHolder,
+    slot: Option<usize>,
+    query: &mut String,
+    session: Option<&Session>,
+    actions: &mut Vec<Action>,
+) {
+    let Some(session) = session else {
+        return;
+    };
+    let who = session.holder_label(holder);
+    let heading = match slot {
+        Some(i) => {
+            let now = session.skills(holder)[i].1;
+            format!("Replace {}", session.skill_label(now))
+        }
+        None => format!("Give {who} a skill"),
+    };
+    title(ui, &heading);
+    text(
+        ui,
+        &format!(
+            "The skills {who} can have that it doesn't yet: shared skills{}. Skills that belong \
+             to another demon, and enemies' actions, aren't offered.",
+            match holder {
+                SkillHolder::Nahobino => " and the Nahobino's own",
+                SkillHolder::Demon(_) => " and its own",
+            }
+        ),
+        theme::TEXT_SOFT,
+    );
+    let response = ui.add(
+        egui::TextEdit::singleline(query)
+            .desired_width(f32::INFINITY)
+            .font(theme::body(15.0))
+            .hint_text("Search, such as Agi"),
+    );
+    let focused = Id::new(SKILL_SEARCH_FOCUSED);
+    if !ui.data(|d| d.get_temp::<bool>(focused).unwrap_or(false)) {
+        response.request_focus();
+        ui.data_mut(|d| d.insert_temp(focused, true));
+    }
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let typed = words.join(" ");
+    let mut matches: Vec<(u32, String)> = session
+        .offerable_skills(holder)
+        .into_iter()
+        .filter(|(_, name)| {
+            let name = name.to_lowercase();
+            words.iter().all(|w| name.contains(w.as_str()))
+        })
+        .collect();
+    // The name typed first, then names starting with it, then the rest, each by name.
+    matches.sort_by_key(|(_, name)| {
+        let name = name.to_lowercase();
+        (name != typed, !name.starts_with(&typed))
+    });
+    egui::ScrollArea::vertical()
+        .max_height(380.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            if matches.is_empty() {
+                ui.label(egui::RichText::new("No skill matches that.").color(theme::MUTED));
+            }
+            for (id, name) in matches.iter().take(SKILLS_SHOWN) {
+                widgets::row(ui, name, Some(&format!("#{id}")), |ui| {
+                    if widgets::small_button(ui, "Choose", Kind::Secondary).clicked() {
+                        actions.push(Action::SetSkill(holder, slot, *id));
+                    }
+                });
+            }
+            if matches.len() > SKILLS_SHOWN {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{} more; type more of the name to narrow it down.",
+                        matches.len() - SKILLS_SHOWN
+                    ))
+                    .color(theme::MUTED),
+                );
+            }
+        });
+    buttons(ui, |ui| {
         if widgets::button(ui, "Cancel", Kind::Quiet).clicked() {
             actions.push(Action::CloseDialog);
         }

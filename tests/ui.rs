@@ -211,8 +211,8 @@ fn raises_a_stat_through_its_bonuses() {
     ui.click("Nahobino");
     assert_eq!(ui.app.tab(), Tab::Nahobino);
     assert!(ui.sees("Natural 20 · bonuses 0 · up to 999"));
-    // Tried in the game, so not marked.
-    assert!(!ui.sees("UNTRIED"));
+    // Tried in the game, so not marked: the one mark is on the skills, below.
+    assert_eq!(ui.find_all("UNTRIED").len(), 1);
     // Strength is the first stat: up five.
     for _ in 0..5 {
         ui.click_nth("+", 0);
@@ -341,8 +341,8 @@ fn raises_a_demons_stat_through_its_bonuses() {
     // The first demon, Demon 115 at level 22, is chosen; its Strength is 24, all natural.
     assert!(ui.sees("Demon 115"));
     assert!(ui.sees("Natural 24 · bonuses 0"));
-    // Tried in the game, so not marked.
-    assert!(!ui.sees("UNTRIED"));
+    // Tried in the game, so not marked: the one mark is on the skills, below.
+    assert_eq!(ui.find_all("UNTRIED").len(), 1);
     for _ in 0..6 {
         ui.click_nth("+", 0);
     }
@@ -377,5 +377,72 @@ fn skills_are_shown_by_name() {
     assert!(ui.sees("Skill 215"));
     ui.set_scale(2.0);
     ui.snapshot("14-demon-skills");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn changes_a_demons_skills() {
+    use aogami::game::{SkillHolder, LEARNED};
+    let (dir, mut ui) = app_with_game("demon-skills");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Demons");
+    // Demon 115 has Skill 215. Give it its own Skill 4.
+    ui.click("Add a skill…");
+    assert!(ui.sees("Give Demon 115 a skill"));
+    ui.type_text("skill 4");
+    let offered = |ui: &Harness, name: &str| !ui.find_all(name).is_empty();
+    assert!(offered(&ui, "Skill 4"), "its own skill");
+    // The search box keeps the cursor: select what is there and type over it.
+    ui.press(Key::A, Modifiers::COMMAND);
+    ui.type_text("skill 3");
+    assert!(
+        !offered(&ui, "Skill 3"),
+        "the Nahobino's own skill isn't offered"
+    );
+    ui.press(Key::A, Modifiers::COMMAND);
+    ui.type_text("skill 5");
+    assert!(!offered(&ui, "Skill 5"), "an enemy's action isn't offered");
+    ui.press(Key::A, Modifiers::COMMAND);
+    ui.type_text("skill 4");
+    ui.set_scale(2.0);
+    ui.snapshot("15-choose-skill");
+    ui.click_nth("Choose", 0);
+    let holder = SkillHolder::Demon(0);
+    let ids = |ui: &Harness| -> Vec<u32> {
+        let session = ui.app.session().unwrap();
+        session.skills(holder).iter().map(|s| s.1).collect()
+    };
+    assert_eq!(ids(&ui)[..3], [215, 4, 0]);
+    // Taking the first away moves the second up.
+    ui.click_nth("✖", 0);
+    assert_eq!(ids(&ui)[..2], [4, 0]);
+    assert!(ui.sees("Demon 115: skills"));
+    assert!(ui.sees("Skill 215"));
+    ui.snapshot("16-skill-changed");
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.skill_slot(holder, 0), Some((LEARNED, 4)));
+    assert_eq!(save.skill_slot(holder, 1).unwrap().1, 0);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn reverting_skills_puts_the_whole_list_back() {
+    use aogami::game::SkillHolder;
+    let (dir, mut ui) = app_with_game("revert-skills");
+    ui.click("SLOT 07");
+    ui.click("Nahobino");
+    ui.click("Add a skill…");
+    ui.type_text("skill 3");
+    // The Nahobino may have its own Skill 3.
+    ui.click_nth("Choose", 0);
+    let session = ui.app.session().unwrap();
+    assert_eq!(session.skills(SkillHolder::Nahobino)[0].1, 3);
+    ui.click("Revert all");
+    let session = ui.app.session().unwrap();
+    assert!(!session.is_dirty());
+    assert_eq!(session.skills(SkillHolder::Nahobino)[0].1, 0);
     std::fs::remove_dir_all(&dir).unwrap();
 }

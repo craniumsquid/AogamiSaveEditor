@@ -23,4 +23,10 @@ fn reads_names_and_limits_from_the_game() {
     assert_eq!(data.skill_name(157), Some("Lunge"));
     assert_eq!(data.skill_name(95), Some("Dustoma"));
     assert_eq!(data.skill_name(1), Some("Agi"));
+    use aogami::gamedata::SkillOwner;
+    assert_eq!(data.skill_owner(1), Some(SkillOwner::Anyone));
+    assert_eq!(data.skill_owner(450), Some(SkillOwner::Nahobino)); // Rooted Soul
+    assert_eq!(data.skill_owner(436), Some(SkillOwner::Demon(38))); // Amanozako's
+    assert_eq!(data.skill_owner(477), Some(SkillOwner::Demons)); // Inspiring Leader
+    assert_eq!(data.skill_owner(156), Some(SkillOwner::Enemies)); // Escape
 }

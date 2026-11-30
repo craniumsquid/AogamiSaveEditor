@@ -60,10 +60,14 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
 
 /// Whether any of a demon's stats has been changed.
 fn changed(session: &Session, slot: usize) -> bool {
-    demon::EDITABLE_STATS.clone().any(|stat| {
-        let field = Field::DemonStat(slot, stat);
-        session.value(field) != Some(session.original(field))
-    })
+    let stats = demon::EDITABLE_STATS
+        .clone()
+        .map(|stat| Field::DemonStat(slot, stat));
+    let skills = (0..crate::layout::SKILL_SLOTS)
+        .map(|i| Field::Skill(crate::game::SkillHolder::Demon(slot), i));
+    stats
+        .chain(skills)
+        .any(|field| session.value(field) != Some(session.original(field)))
 }
 
 fn list_row(ui: &mut Ui, session: &Session, d: &Demon, chosen: bool) -> egui::Response {
@@ -143,10 +147,13 @@ fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) 
             labelled_row(ui, session, field, name, &hint, 1, actions);
         }
         ui.add_space(8.0);
-        if let Some(skills) = save.demon_skills(d.slot) {
-            super::skills::show(ui, session, skills);
-            ui.add_space(8.0);
-        }
+        super::skills::show(
+            ui,
+            session,
+            crate::game::SkillHolder::Demon(d.slot),
+            actions,
+        );
+        ui.add_space(8.0);
         widgets::section_title(ui, "Read only");
         read_only(ui, "HP", &d.stats[0].to_string());
         read_only(ui, "MP", &d.stats[1].to_string());
