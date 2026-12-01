@@ -181,7 +181,7 @@ fn the_read_only_tabs_show_the_save() {
     let (dir, mut ui) = app("tabs");
     ui.click("SLOT 07");
     ui.click("Demons");
-    assert!(ui.sees("3 of 8 in stock"));
+    assert!(ui.sees("3 in stock"));
     assert!(ui.sees("#115"));
     ui.set_scale(2.0);
     ui.snapshot("07-demons");

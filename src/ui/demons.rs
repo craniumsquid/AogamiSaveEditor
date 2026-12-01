@@ -13,12 +13,11 @@ pub const LIST_WIDTH: f32 = 250.0;
 
 pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     let demons = session.save().demons();
-    let stock = session.save().int("max_stock");
     ui.label(theme::heading("Demons", 34.0));
     ui.add(
         egui::Label::new(
             egui::RichText::new(format!(
-                "{} of {stock} in stock. Each stat is its natural value plus bonuses, as for \
+                "{} in stock. Each stat is its natural value plus bonuses, as for \
                  the Nahobino: a change goes into the bonuses, so a stat can't go below its \
                  natural value. HP and MP are raised by passive skills too, so they stay as \
                  they are.",

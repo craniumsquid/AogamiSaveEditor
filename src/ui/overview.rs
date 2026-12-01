@@ -83,11 +83,9 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         read_only(ui, "Difficulty", s.difficulty);
         read_only(ui, "Play time", &crate::time::play_time(s.play_time));
         read_only(ui, "Cycles", &save.int("cycles").to_string());
-        read_only(
-            ui,
-            "Demon stock",
-            &format!("{} / {}", s.demons, save.int("max_stock")),
-        );
+        // Only how many are held: the game works out how many it can hold from the Divine
+        // Garrison miracles learned, and the byte the save keeps can be behind that.
+        read_only(ui, "Demons in stock", &s.demons.to_string());
         read_only(ui, "Saved", &crate::time::format(s.saved)[..16]);
     });
 }

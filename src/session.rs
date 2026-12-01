@@ -127,7 +127,9 @@ impl Field {
             Field::CompendiumStat(..) => true,
             // Added, taken out and put back: all loaded in the game.
             Field::Essence(_) => true,
-            Field::Miracle(_) => false,
+            // Made available, learned with prerequisites, and Divine Garrison VII's stock:
+            // all as expected in the game.
+            Field::Miracle(_) => true,
         }
     }
 

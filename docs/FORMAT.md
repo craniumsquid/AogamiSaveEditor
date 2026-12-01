@@ -68,7 +68,7 @@ in each save before it reads anything by offset.
 | `0xb60..0x3d10` | Demons: 30 records of `0x1a8` bytes; ID `0xffff` is an empty record | verified |
 | `0x3d10` | Party menu order, 30 bytes | verified |
 | `0x3d2e` | Summoned demons, 3 bytes | verified |
-| `0x3d31` | Demon stock | verified |
+| `0x3d31` | Demon stock as last kept: not the game's limit, which it works out from the Divine Garrison miracles when a save loads | checked here |
 | `0x3d32` | Macca, u32 | verified |
 | `0x3d4a` | Glory, u32 | verified |
 | `0x3d4e` | Miracles: a byte per miracle ID (146): 0 not available, `0x02` available, `0x07` learned (bought, seen, enabled) | checked here |
@@ -132,7 +132,7 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   777 learned, every one with its prerequisite (from the game's `GodParameterDataTable`)
   learned too. Demon stock (`0x3d31`) follows the Divine Garrison miracles learned (6, then
   +1, +1, +2, +2, +2, +2, +2, +3, +3 by their descriptions) up to VI; slot 6 has VII learned
-  and stock 16.
+  and keeps 16, but the game shows 18: it works the limit out from the miracles on loading.
 - A Compendium entry, for the demon ID it is indexed by: natural stats (8 × u16) at `+0x00`,
   bonuses at `+0x10` (no totals: a summoned demon has natural plus bonuses), skill IDs (8 ×
   u16, no learn type) at `+0x40`, experience (u32) at `+0x50`, level (u16) at `+0x54`,
@@ -174,4 +174,6 @@ them; and no amount in 21 real saves is over its item's limit.
 | Demon stats raised by the app through the bonuses: Pixie's Magic and Slime's Vitality to 20 | Loaded with both |
 | Compendium entries, by the app: a registered demon's stat raised and a skill changed, then the demon summoned from the Compendium | Summoned with both |
 | Essences, by the app: one never found added, one held taken out, one used put back | Each shown as such in the game |
+| Miracles, by the app: Magatsuhi Wellspring made available, Demon Proficiency III learned with its prerequisites | Offered for purchase again, and learned |
+| Divine Garrison VII learned, in slot 6, which keeps demon stock 16 | The game shows 18 |
 | Skills, by the app: a demon's skill swapped, one taken away (the rest moved up), one added to an empty slot, and one given to the Nahobino | Each shown in its menu and usable |

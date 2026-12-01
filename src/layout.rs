@@ -175,7 +175,9 @@ pub const FIELDS: &[FieldDef] = &[
     field("last_name", "Last name", 0x9e8, Ty::Utf16(16), Verified, false, ""),
     field("full_name", "Full name", 0xa10, Ty::Utf16(40), Verified, false, ""),
     field("innate_skill", "Innate skill", 0xb50, Ty::U16, Verified, false, ""),
-    field("max_stock", "Demon stock", 0x3d31, Ty::U8, Verified, false, ""),
+    field("max_stock", "Demon stock (as last kept)", 0x3d31, Ty::U8, Verified, false,
+        "Not the game's limit: the game works it out from the Divine Garrison miracles when \
+         a save loads. Slot 6 keeps 16 here; the game shows 18."),
     field("macca", "Macca", 0x3d32, Ty::U32, Verified, true,
         "The game's own cap hasn't been checked."),
     field("glory", "Glory", 0x3d4a, Ty::U32, Verified, true,
