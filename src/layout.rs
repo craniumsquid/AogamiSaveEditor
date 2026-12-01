@@ -198,8 +198,11 @@ pub fn field_named(key: &str) -> Option<&'static FieldDef> {
 /// The fields a change to which has loaded in the game with the new value. `docs/FORMAT.md`
 /// lists each try. The app will offer only these; the command-line tool can change any
 /// editable field, to try it, and says when one hasn't been tried.
-/// The five stats share one mechanism (the bonuses take the difference), tried together.
-pub const TRIED: &[&str] = &["macca", "glory", "st", "vi", "ma", "ag", "lu"];
+/// The stats share one mechanism (the bonuses take the difference): the five tried together,
+/// Max HP and MP after.
+pub const TRIED: &[&str] = &[
+    "macca", "glory", "hp_max", "mp_max", "st", "vi", "ma", "ag", "lu",
+];
 
 pub fn tried(key: &str) -> bool {
     TRIED.contains(&key)
@@ -250,6 +253,10 @@ pub mod demon {
     pub const EDITABLE_STATS: std::ops::RangeInclusive<usize> = 0..=6;
     pub const SKILLS: usize = 0x78;
     pub const SKILL_COUNT: usize = 8;
+    /// Where the affinities a Compendium entry copies start, and the potentials.
+    pub const AFFINITIES_FROM: usize = 0x110;
+    pub const POTENTIALS: usize = 0x180;
+    pub const INNATE: usize = 0x198;
 }
 
 /// The Nahobino's skills: 8 × (u32 how learned, u32 skill ID), 0 for an empty slot. A demon
@@ -274,6 +281,16 @@ pub mod compendium {
     pub const LEVEL: usize = 0x54;
     pub const POTENTIALS: usize = 0x90;
     pub const INNATE: usize = 0xc2;
+    /// Affinities, 28 × u16: as a demon's record has them from `demon::AFFINITIES_FROM`.
+    pub const AFFINITIES: usize = 0x58;
+    pub const AFFINITIES_LEN: usize = 0x38;
+    /// Always 1.
+    pub const ONE: usize = 0x56;
+    /// A stamp, 4 to 8 in real saves, rising over a playthrough: not the game's version, nor
+    /// the level, nor the number of skills. The game reads every value seen.
+    pub const STAMP: usize = 0x57;
+    /// The demon's own ID, as a u16.
+    pub const ID: usize = 0xc5;
 }
 
 /// Miracles: a byte per miracle ID. In real saves only 0 (not available), `SEEN` (available

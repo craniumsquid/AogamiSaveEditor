@@ -95,6 +95,7 @@ impl Tab {
             Field::Item(_) => Tab::Items,
             Field::Essence(_) => Tab::Essences,
             Field::Miracle(_) => Tab::Miracles,
+            Field::Register(_) => Tab::Demons,
             Field::DemonStat(..) => Tab::Demons,
             Field::Skill(SkillHolder::Nahobino, _) => Tab::Nahobino,
             Field::Skill(SkillHolder::Compendium(_), _) | Field::CompendiumStat(..) => {
@@ -179,6 +180,8 @@ pub enum Action {
     HoldEssence(usize, bool),
     /// Set a miracle's state, with its prerequisites kept whole.
     SetMiracle(u16, u8),
+    /// Register the demon in this stock slot, with this ID, in the Compendium, or not.
+    Register(usize, u16, bool),
     Undo,
     Redo,
     ToggleChanges,
@@ -787,6 +790,11 @@ impl EditorApp {
             Action::RemoveSkill(holder, i) => {
                 if let Some(session) = &mut self.session {
                     session.remove_skill(holder, i, time);
+                }
+            }
+            Action::Register(slot, id, register) => {
+                if let Some(session) = &mut self.session {
+                    session.set_registering(slot, id, register, time);
                 }
             }
             Action::SetMiracle(id, state) => {

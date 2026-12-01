@@ -211,8 +211,8 @@ fn raises_a_stat_through_its_bonuses() {
     ui.click("Nahobino");
     assert_eq!(ui.app.tab(), Tab::Nahobino);
     assert!(ui.sees("Natural 20 · bonuses 0 · up to 999"));
-    // Tried in the game, so not marked: only Max HP and MP, new, are.
-    assert_eq!(ui.find_all("UNTRIED").len(), 2);
+    // All tried in the game, so none is marked.
+    assert!(!ui.sees("UNTRIED"));
     // Strength is the first stat: up five.
     for _ in 0..5 {
         ui.click_nth("+", 2);
@@ -454,7 +454,7 @@ fn changes_a_compendium_entry() {
     let slot = dir.join("saves").join(USER).join("GameSave07.sav");
     ui.click("SLOT 07");
     ui.click("Compendium");
-    assert!(ui.sees("3 demons registered"));
+    assert!(ui.sees("2 demons registered"));
     // The first registered, by ID, is Demon 7 at level 25: Strength 27, all natural.
     assert!(ui.sees("Demon 7"));
     assert!(ui.sees("Natural 27 · bonuses 0"));
@@ -574,7 +574,7 @@ fn raises_max_hp_keeping_what_skills_add() {
     ui.click("Nahobino");
     // Max HP 210: natural 180, no bonuses, 30 from skills.
     assert!(ui.sees("Natural 180 · bonuses 0 · skills add 30 · up to 999"));
-    assert!(ui.sees("UNTRIED"));
+    assert!(!ui.sees("UNTRIED"));
     for _ in 0..5 {
         ui.click_nth("+", 0);
     }
@@ -595,5 +595,41 @@ fn raises_max_hp_keeping_what_skills_add() {
         (180, 5, 215)
     );
     assert_eq!(save.int("mp_max"), 150);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn registers_a_demon_in_the_compendium() {
+    let (dir, mut ui) = app_with_game("register");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Demons");
+    // Demon 201, in stock slot 1, isn't registered; Demon 115 is.
+    assert!(ui.sees("Registered."));
+    ui.click("Demon 201");
+    assert!(ui.sees("Not registered."));
+    ui.click("Register in the Compendium");
+    assert!(ui.sees("Registered when you write to the slot"));
+    assert!(ui.sees("Demon 201: Compendium"));
+    ui.set_scale(2.0);
+    ui.snapshot("20-register");
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    assert!(
+        ui.app.dialog().is_none(),
+        "the write is checked and the dialog closes"
+    );
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    let registered: Vec<u16> = save.compendium().iter().map(|r| r.id).collect();
+    assert_eq!(registered, vec![7, 115, 201]);
+    // The entry has the demon as it is in stock.
+    assert_eq!(save.compendium_stat(201, 2), Some((21, 0)));
+    assert_eq!(
+        save.skill_slot(aogami::game::SkillHolder::Compendium(201), 0),
+        Some((0, 301))
+    );
+    // After writing, it can't be registered again, and the Compendium tab lists it.
+    ui.click("Compendium");
+    assert!(ui.sees("3 demons registered"));
     std::fs::remove_dir_all(&dir).unwrap();
 }

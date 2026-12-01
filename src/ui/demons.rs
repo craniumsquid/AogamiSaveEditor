@@ -66,9 +66,11 @@ fn changed(session: &Session, slot: usize) -> bool {
         .map(|stat| Field::DemonStat(slot, stat));
     let skills = (0..crate::layout::SKILL_SLOTS)
         .map(|i| Field::Skill(crate::game::SkillHolder::Demon(slot), i));
-    stats
-        .chain(skills)
-        .any(|field| session.value(field) != Some(session.original(field)))
+    stats.chain(skills).any(|field| {
+        session
+            .value(field)
+            .is_some_and(|v| v != session.original(field))
+    })
 }
 
 /// A demon in a list to choose from: its name, a line about it, and NEW once changed.
@@ -157,8 +159,44 @@ fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) 
             actions,
         );
         ui.add_space(8.0);
+        compendium(ui, session, d, actions);
+        ui.add_space(8.0);
         widgets::section_title(ui, "Read only");
         read_only(ui, "Experience", &widgets::grouped(d.exp));
         read_only(ui, "Number in the game's tables", &format!("#{}", d.id));
+    });
+}
+
+/// Whether the demon is in the Compendium, and a way to register it if it isn't.
+fn compendium(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) {
+    ui.horizontal(|ui| {
+        widgets::section_title(ui, "Compendium");
+        if !Field::Register(d.id).tried() && session.save().can_register(d.id) {
+            widgets::untried(ui);
+        }
+    });
+    if !session.save().can_register(d.id) {
+        ui.label(egui::RichText::new("Registered.").color(theme::MUTED));
+        return;
+    }
+    let registering = session.registering(d.id);
+    ui.horizontal(|ui| {
+        let (text, color) = match registering {
+            true => (
+                "Registered when you write to the slot, as it is now.",
+                theme::CHANGED,
+            ),
+            false => ("Not registered.", theme::MUTED),
+        };
+        ui.label(egui::RichText::new(text).color(color));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let (label, kind) = match registering {
+                true => ("Don't register", widgets::Kind::Quiet),
+                false => ("Register in the Compendium", widgets::Kind::Secondary),
+            };
+            if widgets::small_button(ui, label, kind).clicked() {
+                actions.push(Action::Register(d.slot, d.id, !registering));
+            }
+        });
     });
 }

@@ -84,11 +84,11 @@ Each is tried in the game before its field is made editable.
 
 1. **Macca and Glory.** Built, and tried in the game, from the command-line tool and from
    the app.
-2. **Nahobino stats.** Built, and tried in the game; Max HP and MP built since, untried. Strength, Vitality, Magic, Agility and Luck: a change
+2. **Nahobino stats.** Built, and tried in the game, Max HP and MP included. Strength, Vitality, Magic, Agility and Luck: a change
    goes into the bonuses, as a Balm's does, so a stat can't go below its natural value. Max
    HP and MP have what skills add on top: Rooted Soul +30 and Life or Mana Spring about 15%
-   of the rest. They change through their bonuses too, what skills add left as it is: built,
-   untried. Level and experience are better raised with the game's own
+   of the rest. They change through their bonuses too, what skills add left as it is. Level
+   and experience are better raised with the game's own
    Gospels and Grimoires.
 3. **Items.** Built, and tried in the game. Amounts of consumables and relics, up to each item's limit in
    the game, and adding ones not held, by name. Essences have a second byte, their
@@ -103,15 +103,16 @@ Each is tried in the game before its field is made editable.
    actions and other demons' skills aren't offered. Skills stay packed from the first slot
    with none twice, as in every real save, and new ones are marked learned (1), as the
    Nahobino's all are. A holder's skills revert together, so the list never has a gap.
-6. **Demon Compendium.** Built, and tried in the game. Registering a demon that isn't
-   registered isn't offered yet: an entry has bytes no demon's record holds (`+0x20`, `+0x57`,
-   which is never below the entry's skill count, and `+0xc1`), so what the game writes when it
-   registers one is to be found first, by comparing saves from before and after. Each registered demon's stats, through its bonuses,
-   and its skills, by the same rules as demons in stock. An entry is at `0x18272 + ID × 224`;
-   its natural stats, bonuses, skills, level, experience, potentials and innate skill match
-   the demon in stock in real saves, and its skills follow the same rules (packed, none twice,
-   all allowed, in 1,073 entries). Registering a demon that isn't, and level or experience,
+6. **Demon Compendium.** Built, and tried in the game. Each registered demon's stats,
+   through its bonuses, and its skills, by the same rules as demons in stock. An entry is at
+   `0x18272 + ID × 224`; its natural stats, bonuses, skills, level, experience, affinities,
+   potentials and innate skill match the demon in stock in real saves, and its skills follow
+   the same rules (packed, none twice, all allowed, in 1,073 entries). Level and experience
    aren't offered: an entry's natural stats come with its level.
+   Registering a demon in stock that isn't registered: built since, untried. Found by
+   comparing saves from before and after a fusion; the entry is the demon's record laid out
+   as the game lays it out, which matches seven entries the game wrote. Demon HP and MP and
+   Compendium HP and MP are also untried.
 7. **Essences.** Built, and tried in the game. Each essence the game names, with whether it is held (its
    amount, 0 or 1) and its status (a byte at `0x4ff2 + ID`: new `0x02`, seen `0x04`, used
    `0x10`). In 21 real saves only four combinations occur: never found (0, 0), held and new

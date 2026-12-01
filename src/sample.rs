@@ -162,8 +162,8 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
             }
         }
     }
-    // Each demon in stock is registered in the Compendium as it is.
-    for &(id, level) in spec.demons.iter() {
+    // Each demon in stock is registered in the Compendium as it is, but Demon 201.
+    for &(id, level) in spec.demons.iter().filter(|(id, _)| *id != 201) {
         let at = layout::compendium::TABLE + id as usize * layout::compendium::SIZE;
         for i in 0..7 {
             let s = level + i as u16;

@@ -137,11 +137,17 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   and keeps 16, but the game shows 18: it works the limit out from the miracles on loading.
 - A Compendium entry, for the demon ID it is indexed by: natural stats (8 × u16) at `+0x00`,
   bonuses at `+0x10` (no totals: a summoned demon has natural plus bonuses), skill IDs (8 ×
-  u16, no learn type) at `+0x40`, experience (u32) at `+0x50`, level (u16) at `+0x54`,
-  affinities from `+0x58` (in another order than a demon's record), potentials (i16) at
-  `+0x90`, innate skill (u16) at `+0xc2`. These match the demon in stock in every case looked
-  at. Not understood: a u16 at `+0x20` (up to 1500, when a byte at `+0x28` is 1; not
-  friendship, nor the battle count) and a u16 at `+0x56` (`0x0401` to `0x0701`).
+  u16, no learn type) at `+0x40`, experience (u32) at `+0x50`, level (u16) at `+0x54`, a
+  byte at `+0x56` that is always 1, a byte at `+0x57` (4 to 8, rising over a playthrough),
+  affinities (`0x38` bytes) at `+0x58` and potentials (`0x18` bytes) at `+0x90`, each a copy
+  of the demon record's (`+0x110`, `+0x180`), innate skill (u16) at `+0xc2` and the demon ID
+  (u16) at `+0xc5`. Not understood: a u16 at `+0x20` (up to 1500, when a byte at `+0x28` is
+  1; not friendship, nor the battle count) and a byte at `+0xc1`, both 0 in a new entry.
+- Registering: in saves from before and after fusing Girimekhala (ID 232), the new entry is
+  built as above from the demon in stock, with `+0x57` the same as the other entries in
+  that save. The editor writes the same, which in seven entries the game wrote matches it
+  byte for byte, but for `+0x57`, for which it takes the highest in the save. Around
+  `0x180c8` some bits also changed; what they map to isn't known, so they aren't written.
 - `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
 ## The game's own files
@@ -175,6 +181,7 @@ them; and no amount in 21 real saves is over its item's limit.
 | An item's amount changed, and an item not held added, by the app | Loaded with both |
 | Demon stats raised by the app through the bonuses: Pixie's Magic and Slime's Vitality to 20 | Loaded with both |
 | Compendium entries, by the app: a registered demon's stat raised and a skill changed, then the demon summoned from the Compendium | Summoned with both |
+| The Nahobino's Max HP and MP, raised by the app through the bonuses, Rooted Soul's 30 left on top | Loaded with both |
 | Essences, by the app: one never found added, one held taken out, one used put back | Each shown as such in the game |
 | Miracles, by the app: Magatsuhi Wellspring made available, Demon Proficiency III learned with its prerequisites | Offered for purchase again, and learned |
 | Divine Garrison VII learned, in slot 6, which keeps demon stock 16 | The game shows 18 |

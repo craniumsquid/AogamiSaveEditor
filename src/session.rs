@@ -42,6 +42,9 @@ pub enum Field {
     Essence(usize),
     /// A miracle's state byte, by its ID.
     Miracle(u16),
+    /// Registering a demon not yet in the Compendium, by its ID: 0 not, else its stock slot
+    /// plus 1.
+    Register(u16),
 }
 
 /// What a miracle's state means, in words.
@@ -109,6 +112,7 @@ impl Field {
             }
             Field::Essence(id) => format!("Essence #{id}"),
             Field::Miracle(id) => format!("Miracle #{id}"),
+            Field::Register(id) => format!("Demon #{id}: Compendium"),
         }
     }
 
@@ -130,6 +134,7 @@ impl Field {
             // Made available, learned with prerequisites, and Divine Garrison VII's stock:
             // all as expected in the game.
             Field::Miracle(_) => true,
+            Field::Register(_) => false,
         }
     }
 
@@ -202,6 +207,11 @@ impl Session {
             .collect();
         for id in (0..items::COUNT).filter(|&id| items::kind(id).editable()) {
             values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
+        }
+        for d in save.demons() {
+            if save.can_register(d.id) {
+                values.insert(Field::Register(d.id), 0);
+            }
         }
         for id in 0..layout::miracles::COUNT as u16 {
             if let Some(state) = save.miracle(id) {
@@ -276,6 +286,11 @@ impl Session {
             (Field::Miracle(id), Some(game)) => game
                 .miracle(id)
                 .map_or_else(|| field.label(), |m| m.name.clone()),
+            (Field::Register(id), _) => format!(
+                "{}: Compendium",
+                self.demon_name(id)
+                    .map_or_else(|| format!("Demon #{id}"), str::to_owned)
+            ),
             (Field::DemonStat(slot, stat), _) => {
                 format!("{}: {}", self.demon_label(slot), demon::STAT_NAMES[stat])
             }
@@ -319,6 +334,10 @@ impl Session {
                 essence_state(amount, status).to_owned()
             }
             Field::Miracle(_) => miracle_state(value as u8).to_owned(),
+            Field::Register(_) => match value {
+                0 => "Not registered".to_owned(),
+                _ => "Registered".to_owned(),
+            },
             Field::Skill(..) => match skill_parts(value).1 {
                 0 => "none".to_owned(),
                 id => self.skill_label(id),
@@ -504,6 +523,24 @@ impl Session {
         }
     }
 
+    /// Whether the demon in a stock slot will be registered in the Compendium on writing.
+    pub fn registering(&self, id: u16) -> bool {
+        self.value(Field::Register(id)).is_some_and(|v| v != 0)
+    }
+
+    /// Registers the demon in a stock slot in the Compendium, or (`false`) doesn't, on writing.
+    pub fn set_registering(&mut self, slot: usize, id: u16, register: bool, time: f64) {
+        let field = Field::Register(id);
+        let Some(now) = self.value(field) else {
+            return;
+        };
+        let after = if register { slot as u64 + 1 } else { 0 };
+        self.record(vec![(field, now, after)], time);
+        if let Some(step) = self.undo.last_mut() {
+            step.at = f64::NEG_INFINITY;
+        }
+    }
+
     /// A miracle's state as it is now.
     pub fn miracle(&self, id: u16) -> u8 {
         self.value(Field::Miracle(id)).unwrap_or(0) as u8
@@ -608,6 +645,7 @@ impl Session {
                 .essence(id)
                 .map_or(0, |(amount, status)| essence_value(amount, status)),
             Field::Miracle(id) => self.save.miracle(id).unwrap_or(0) as u64,
+            Field::Register(_) => 0,
         }
     }
 
@@ -631,7 +669,9 @@ impl Session {
                 let extra = total.saturating_sub(natural + bonus);
                 natural + extra..=stats::MAX + extra
             }
-            Field::Skill(..) | Field::Essence(_) | Field::Miracle(_) => 0..=u64::MAX,
+            Field::Skill(..) | Field::Essence(_) | Field::Miracle(_) | Field::Register(_) => {
+                0..=u64::MAX
+            }
             Field::CompendiumStat(id, stat) => {
                 let natural = self.save.compendium_stat(id, stat).map_or(0, |(n, _)| n);
                 natural..=stats::MAX
@@ -763,6 +803,12 @@ impl Session {
                     save.set_essence(id, amount, status)?
                 }
                 Field::Miracle(id) => save.set_miracle(id, change.after as u8)?,
+                Field::Register(id) => {
+                    let registered = save.register(change.after as usize - 1)?;
+                    if registered != id {
+                        bail!("the demon to register moved in the stock");
+                    }
+                }
             }
         }
         Ok(save)
@@ -777,7 +823,12 @@ impl Session {
             .context("the slot was written and checked, but opening it again failed")?;
         reopened.game = self.game.clone();
         for change in self.changes() {
-            if reopened.original(change.field) != change.after {
+            let held = match change.field {
+                // A demon registered can't be registered again.
+                Field::Register(id) => !reopened.save.can_register(id),
+                field => reopened.original(field) == change.after,
+            };
+            if !held {
                 bail!("the slot doesn't hold the new {}", change.field.label());
             }
         }

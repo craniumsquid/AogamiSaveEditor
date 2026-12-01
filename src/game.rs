@@ -344,6 +344,63 @@ impl GameSave {
         Ok(())
     }
 
+    /// Whether a demon ID's Compendium entry is empty, and could be registered.
+    pub fn can_register(&self, id: u16) -> bool {
+        (id as usize) < compendium::COUNT && self.entry_at(id).is_err()
+    }
+
+    /// Registers the demon in a stock slot in the Compendium, as the game does when a demon is
+    /// fused or registered: its stats, skills, level, experience, affinities, potentials and
+    /// innate skill, as it has them, with the entry's counters at 0. Only an empty entry is
+    /// written.
+    pub fn register(&mut self, slot: usize) -> Result<u16> {
+        let from = self.demon_at(slot)?;
+        let id = self.uint(from + demon::ID, 2) as u16;
+        if !self.can_register(id) {
+            bail!("demon #{id} is registered in the Compendium already");
+        }
+        // The newest stamp the save has, or 8, as the game wrote in a real save, if none.
+        let stamp = (0..compendium::COUNT)
+            .filter_map(|d| {
+                let at = compendium::TABLE + d * compendium::SIZE;
+                let entry = &self.plain[at..at + compendium::SIZE];
+                entry
+                    .iter()
+                    .any(|&b| b != 0)
+                    .then(|| entry[compendium::STAMP])
+            })
+            .max()
+            .unwrap_or(8);
+        let to = compendium::TABLE + id as usize * compendium::SIZE;
+        let mut entry = vec![0u8; compendium::SIZE];
+        let record = &self.plain[from..from + demon::SIZE];
+        entry[compendium::NATURAL_STATS..compendium::NATURAL_STATS + 0x20]
+            .copy_from_slice(&record[demon::NATURAL_STATS..demon::NATURAL_STATS + 0x20]);
+        for i in 0..demon::SKILL_COUNT {
+            let skill = &record[demon::SKILLS + i * 8 + 4..demon::SKILLS + i * 8 + 6];
+            entry[compendium::SKILLS + i * 2..compendium::SKILLS + i * 2 + 2]
+                .copy_from_slice(skill);
+        }
+        entry[compendium::EXP..compendium::EXP + 4]
+            .copy_from_slice(&record[demon::EXP..demon::EXP + 4]);
+        entry[compendium::LEVEL..compendium::LEVEL + 2]
+            .copy_from_slice(&record[demon::LEVEL..demon::LEVEL + 2]);
+        entry[compendium::ONE] = 1;
+        entry[compendium::STAMP] = stamp;
+        entry[compendium::AFFINITIES..compendium::AFFINITIES + compendium::AFFINITIES_LEN]
+            .copy_from_slice(
+                &record
+                    [demon::AFFINITIES_FROM..demon::AFFINITIES_FROM + compendium::AFFINITIES_LEN],
+            );
+        entry[compendium::POTENTIALS..compendium::POTENTIALS + 0x18]
+            .copy_from_slice(&record[demon::POTENTIALS..demon::POTENTIALS + 0x18]);
+        entry[compendium::INNATE..compendium::INNATE + 2]
+            .copy_from_slice(&record[demon::INNATE..demon::INNATE + 2]);
+        entry[compendium::ID..compendium::ID + 2].copy_from_slice(&id.to_le_bytes());
+        self.plain[to..to + compendium::SIZE].copy_from_slice(&entry);
+        Ok(id)
+    }
+
     /// A registered demon's innate skill.
     pub fn compendium_innate(&self, id: u16) -> Option<u32> {
         Some(self.uint(self.entry_at(id).ok()? + compendium::INNATE, 2) as u32)

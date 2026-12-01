@@ -83,6 +83,10 @@ have: shared skills and its own.
 
 ![The Demons tab](images/guide/05-demons.png)
 
+A demon that isn't in the Compendium yet has **Register in the Compendium** below its
+skills. It is registered as it is when you write to the slot, as the game would on fusing
+it, so you can summon it from the Compendium later.
+
 ## 5. Items
 
 The **Items** tab lists your consumables and relics by name. Change how many of each you
