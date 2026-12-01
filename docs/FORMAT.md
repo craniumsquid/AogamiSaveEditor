@@ -136,18 +136,26 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   +1, +1, +2, +2, +2, +2, +2, +3, +3 by their descriptions) up to VI; slot 6 has VII learned
   and keeps 16, but the game shows 18: it works the limit out from the miracles on loading.
 - A Compendium entry, for the demon ID it is indexed by: natural stats (8 × u16) at `+0x00`,
-  bonuses at `+0x10` (no totals: a summoned demon has natural plus bonuses), skill IDs (8 ×
-  u16, no learn type) at `+0x40`, experience (u32) at `+0x50`, level (u16) at `+0x54`, a
-  byte at `+0x56` that is always 1, a byte at `+0x57` (4 to 8, rising over a playthrough),
-  affinities (`0x38` bytes) at `+0x58` and potentials (`0x18` bytes) at `+0x90`, each a copy
-  of the demon record's (`+0x110`, `+0x180`), innate skill (u16) at `+0xc2` and the demon ID
-  (u16) at `+0xc5`. Not understood: a u16 at `+0x20` (up to 1500, when a byte at `+0x28` is
-  1; not friendship, nor the battle count) and a byte at `+0xc1`, both 0 in a new entry.
-- Registering: in saves from before and after fusing Girimekhala (ID 232), the new entry is
-  built as above from the demon in stock, with `+0x57` the same as the other entries in
-  that save. The editor writes the same, which in seven entries the game wrote matches it
-  byte for byte, but for `+0x57`, for which it takes the highest in the save. Around
-  `0x180c8` some bits also changed; what they map to isn't known, so they aren't written.
+  bonuses at `+0x10` (no totals: a summoned demon has natural plus bonuses), a counter (u32)
+  at `+0x20`, a byte at `+0x28`, skill IDs (8 × u16, no learn type) at `+0x40`, experience
+  (u32) at `+0x50`, level (u16) at `+0x54`, a byte at `+0x56` that is always 1, a byte at
+  `+0x57` (4 to 8, rising over a playthrough), affinities (`0x38` bytes) at `+0x58`,
+  potentials (`0x18` bytes) at `+0x90`, a byte at `+0xc1`, the innate skill (u16) at `+0xc2`
+  and the demon ID (u16) at `+0xc5`.
+- Everything but the skills' learn types, `+0x56`, `+0x57` and the ID is a copy of the demon's
+  record: stats from `+0x00`, `+0x20` from `+0x40`, `+0x28` from `+0x48`, experience from
+  `+0x68`, level from `+0x70`, affinities from `+0x110`, `+0xc1` from `+0x160`, potentials
+  from `+0x180`, innate skill from `+0x198`. Record `+0x40` and `+0x160` rise in battle
+  without a level up; what they count isn't known. So an entry falls behind its demon as it
+  levels up, learns skills or fights, until the game updates the registration.
+- Registering and updating: in saves from before and after fusing Girimekhala (ID 232), and
+  before and after updating the registrations of nine demons in stock, the game wrote the
+  entry as above. Updating keeps `+0x57`; a new entry gets the same as the other entries in
+  the save. Of the entries for demons in stock with their stats, skills and level as the
+  demon has them, 55 match what the editor writes byte for byte, and 4 differ only in the
+  counters, the demon's having risen since. Recruiting a demon not yet registered registers
+  it too. Around `0x180c8` some bits changed with the fusion, but not with the updates;
+  what they map to isn't known, so they aren't written.
 - `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
 ## The game's own files

@@ -7,7 +7,7 @@
 //! [`crate::write::overwrite_slot`]: a backup first, then the slot, then a check.
 
 use crate::container;
-use crate::game::{GameSave, SkillHolder, LEARNED};
+use crate::game::{GameSave, Registration, SkillHolder, LEARNED};
 use crate::gamedata::GameData;
 use crate::layout::{self, demon, items, stats, FieldDef};
 use crate::slots::Summary;
@@ -42,8 +42,9 @@ pub enum Field {
     Essence(usize),
     /// A miracle's state byte, by its ID.
     Miracle(u16),
-    /// Registering a demon not yet in the Compendium, by its ID: 0 not, else its stock slot
-    /// plus 1.
+    /// Registering a demon in stock in the Compendium, or updating its registration, by its
+    /// ID: 0 left as it is, else its stock slot plus 1. Only for demons not registered as they
+    /// are now.
     Register(u16),
 }
 
@@ -210,7 +211,10 @@ impl Session {
             values.insert(Field::Item(id), save.item(id).unwrap_or(0) as u64);
         }
         for d in save.demons() {
-            if save.can_register(d.id) {
+            if save
+                .registration(d.slot)
+                .is_some_and(|r| r != Registration::Current)
+            {
                 values.insert(Field::Register(d.id), 0);
             }
         }
@@ -335,9 +339,11 @@ impl Session {
                 essence_state(amount, status).to_owned()
             }
             Field::Miracle(_) => miracle_state(value as u8).to_owned(),
-            Field::Register(_) => match value {
-                0 => "Not registered".to_owned(),
-                _ => "Registered".to_owned(),
+            Field::Register(id) => match (value, self.save.can_register(id)) {
+                (0, true) => "Not registered".to_owned(),
+                (0, false) => "Out of date".to_owned(),
+                (_, true) => "Registered".to_owned(),
+                (_, false) => "Updated".to_owned(),
             },
             Field::Skill(..) => match skill_parts(value).1 {
                 0 => "none".to_owned(),
@@ -524,12 +530,14 @@ impl Session {
         }
     }
 
-    /// Whether the demon in a stock slot will be registered in the Compendium on writing.
+    /// Whether the demon will be registered in the Compendium, or its registration updated,
+    /// on writing.
     pub fn registering(&self, id: u16) -> bool {
         self.value(Field::Register(id)).is_some_and(|v| v != 0)
     }
 
-    /// Registers the demon in a stock slot in the Compendium, or (`false`) doesn't, on writing.
+    /// Registers the demon in a stock slot in the Compendium, or updates its registration, on
+    /// writing; or (`false`) doesn't.
     pub fn set_registering(&mut self, slot: usize, id: u16, register: bool, time: f64) {
         let field = Field::Register(id);
         let Some(now) = self.value(field) else {
@@ -825,8 +833,10 @@ impl Session {
         reopened.game = self.game.clone();
         for change in self.changes() {
             let held = match change.field {
-                // A demon registered can't be registered again.
-                Field::Register(id) => !reopened.save.can_register(id),
+                // Registered as it is now.
+                Field::Register(id) => reopened.save.demons().iter().any(|d| {
+                    d.id == id && reopened.save.registration(d.slot) == Some(Registration::Current)
+                }),
                 field => reopened.original(field) == change.after,
             };
             if !held {

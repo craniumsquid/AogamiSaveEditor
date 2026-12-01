@@ -455,9 +455,10 @@ fn changes_a_compendium_entry() {
     ui.click("SLOT 07");
     ui.click("Compendium");
     assert!(ui.sees("2 demons registered"));
-    // The first registered, by ID, is Demon 7 at level 25: Strength 27, all natural.
+    // The first registered, by ID, is Demon 7, registered at level 23, two levels before
+    // the one in stock: Strength 25, all natural.
     assert!(ui.sees("Demon 7"));
-    assert!(ui.sees("Natural 27 · bonuses 0"));
+    assert!(ui.sees("Natural 25 · bonuses 0"));
     for _ in 0..3 {
         ui.click_nth("+", 2);
     }
@@ -471,7 +472,7 @@ fn changes_a_compendium_entry() {
     ui.click("Write to Slot 07…");
     ui.click("Write to Slot 07");
     let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
-    assert_eq!(save.compendium_stat(7, 2), Some((27, 3)));
+    assert_eq!(save.compendium_stat(7, 2), Some((25, 3)));
     assert_eq!(save.skill_slot(SkillHolder::Compendium(7), 0), Some((0, 6)));
     // The demon in stock isn't touched.
     assert_eq!(save.demon_stat(2, 2), Some((27, 0, 27)));
@@ -604,8 +605,8 @@ fn registers_a_demon_in_the_compendium() {
     let slot = dir.join("saves").join(USER).join("GameSave07.sav");
     ui.click("SLOT 07");
     ui.click("Demons");
-    // Demon 201, in stock slot 1, isn't registered; Demon 115 is.
-    assert!(ui.sees("Registered."));
+    // Demon 115 is registered as it is; Demon 201 isn't; Demon 7 is, as it was at level 23.
+    assert!(ui.sees("Registered, as it is now."));
     ui.click("Demon 201");
     assert!(ui.sees("Not registered."));
     ui.click("Register in the Compendium");
@@ -613,6 +614,15 @@ fn registers_a_demon_in_the_compendium() {
     assert!(ui.sees("Demon 201: Compendium"));
     ui.set_scale(2.0);
     ui.snapshot("20-register");
+    ui.set_scale(1.0);
+    ui.click("Demon 7");
+    assert!(ui.sees("Registered as it was at level 23."));
+    ui.set_scale(2.0);
+    ui.snapshot("21-out-of-date");
+    ui.set_scale(1.0);
+    ui.click("Update the Compendium");
+    assert!(ui.sees("Updated when you write to the slot"));
+    assert!(ui.sees("Out of date"));
     ui.click("Write to Slot 07…");
     ui.click("Write to Slot 07");
     assert!(
@@ -622,13 +632,16 @@ fn registers_a_demon_in_the_compendium() {
     let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
     let registered: Vec<u16> = save.compendium().iter().map(|r| r.id).collect();
     assert_eq!(registered, vec![7, 115, 201]);
-    // The entry has the demon as it is in stock.
+    // Each entry has the demon as it is in stock.
     assert_eq!(save.compendium_stat(201, 2), Some((21, 0)));
     assert_eq!(
         save.skill_slot(aogami::game::SkillHolder::Compendium(201), 0),
         Some((0, 301))
     );
-    // After writing, it can't be registered again, and the Compendium tab lists it.
+    assert_eq!(save.compendium_stat(7, 2), Some((27, 0)));
+    assert_eq!(save.compendium()[0].level, 25);
+    // After writing, both are as they are now, and the Compendium tab lists three.
+    assert!(ui.sees("Registered, as it is now."));
     ui.click("Compendium");
     assert!(ui.sees("3 demons registered"));
     std::fs::remove_dir_all(&dir).unwrap();

@@ -109,10 +109,12 @@ Each is tried in the game before its field is made editable.
    potentials and innate skill match the demon in stock in real saves, and its skills follow
    the same rules (packed, none twice, all allowed, in 1,073 entries). Level and experience
    aren't offered: an entry's natural stats come with its level.
-   Registering a demon in stock that isn't registered: built since, untried. Found by
-   comparing saves from before and after a fusion; the entry is the demon's record laid out
-   as the game lays it out, which matches seven entries the game wrote. Compendium HP and MP
-   are also untried.
+   Registering a demon in stock, or updating its registration once it has levelled up or
+   changed, as the game does in the World of Shadows: built since, untried. Found by
+   comparing saves from before and after a fusion and after the game updated nine
+   registrations; the entry is the demon's record laid out as the game lays it out, which
+   matches 55 entries the game wrote. Demons whose entry is behind them are marked in the
+   list. Compendium HP and MP are also untried.
 7. **Essences.** Built, and tried in the game. Each essence the game names, with whether it is held (its
    amount, 0 or 1) and its status (a byte at `0x4ff2 + ID`: new `0x02`, seen `0x04`, used
    `0x10`). In 21 real saves only four combinations occur: never found (0, 0), held and new

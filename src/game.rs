@@ -50,6 +50,17 @@ pub enum SkillHolder {
     Compendium(u16),
 }
 
+/// Whether a demon in stock is in the Compendium.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Registration {
+    /// Not registered.
+    Missing,
+    /// Registered, but as it was before: it has levelled up or changed since.
+    Stale,
+    /// Registered as it is now.
+    Current,
+}
+
 /// A registered demon, as its Compendium entry has it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Registered {
@@ -349,54 +360,75 @@ impl GameSave {
         (id as usize) < compendium::COUNT && self.entry_at(id).is_err()
     }
 
-    /// Registers the demon in a stock slot in the Compendium, as the game does when a demon is
-    /// fused or registered: its stats, skills, level, experience, affinities, potentials and
-    /// innate skill, as it has them, with the entry's counters at 0. Only an empty entry is
-    /// written.
-    pub fn register(&mut self, slot: usize) -> Result<u16> {
+    /// The Compendium entry the game would write for the demon in a stock slot, registering
+    /// it or updating its registration, with its ID.
+    fn entry_for(&self, slot: usize) -> Result<(u16, Vec<u8>)> {
         let from = self.demon_at(slot)?;
         let id = self.uint(from + demon::ID, 2) as u16;
-        if !self.can_register(id) {
-            bail!("demon #{id} is registered in the Compendium already");
+        if id as usize >= compendium::COUNT {
+            bail!("demon #{id} can't be registered in the Compendium");
         }
-        // The newest stamp the save has, or 8, as the game wrote in a real save, if none.
-        let stamp = (0..compendium::COUNT)
-            .filter_map(|d| {
-                let at = compendium::TABLE + d * compendium::SIZE;
-                let entry = &self.plain[at..at + compendium::SIZE];
-                entry
-                    .iter()
-                    .any(|&b| b != 0)
-                    .then(|| entry[compendium::STAMP])
-            })
-            .max()
-            .unwrap_or(8);
         let to = compendium::TABLE + id as usize * compendium::SIZE;
-        let mut entry = vec![0u8; compendium::SIZE];
+        // Updating keeps the stamp; registering takes the newest the save has, or 8, as the
+        // game wrote in a real save, if it has none.
+        let stamp = match self.can_register(id) {
+            false => self.plain[to + compendium::STAMP],
+            true => (0..compendium::COUNT)
+                .filter_map(|d| {
+                    let at = compendium::TABLE + d * compendium::SIZE;
+                    let entry = &self.plain[at..at + compendium::SIZE];
+                    entry
+                        .iter()
+                        .any(|&b| b != 0)
+                        .then(|| entry[compendium::STAMP])
+                })
+                .max()
+                .unwrap_or(8),
+        };
         let record = &self.plain[from..from + demon::SIZE];
-        entry[compendium::NATURAL_STATS..compendium::NATURAL_STATS + 0x20]
-            .copy_from_slice(&record[demon::NATURAL_STATS..demon::NATURAL_STATS + 0x20]);
+        let mut entry = vec![0u8; compendium::SIZE];
+        for (to, from, len) in compendium::FROM_RECORD
+            .into_iter()
+            .chain(compendium::COUNTERS)
+        {
+            entry[to..to + len].copy_from_slice(&record[from..from + len]);
+        }
         for i in 0..demon::SKILL_COUNT {
             let skill = &record[demon::SKILLS + i * 8 + 4..demon::SKILLS + i * 8 + 6];
             entry[compendium::SKILLS + i * 2..compendium::SKILLS + i * 2 + 2]
                 .copy_from_slice(skill);
         }
-        entry[compendium::EXP..compendium::EXP + 4]
-            .copy_from_slice(&record[demon::EXP..demon::EXP + 4]);
-        entry[compendium::LEVEL..compendium::LEVEL + 2]
-            .copy_from_slice(&record[demon::LEVEL..demon::LEVEL + 2]);
         entry[compendium::ONE] = 1;
         entry[compendium::STAMP] = stamp;
-        entry[compendium::AFFINITIES..compendium::AFFINITIES + compendium::AFFINITIES_LEN]
-            .copy_from_slice(
-                &record
-                    [demon::AFFINITIES_FROM..demon::AFFINITIES_FROM + compendium::AFFINITIES_LEN],
-            );
-        entry[compendium::POTENTIALS..compendium::POTENTIALS + 0x18]
-            .copy_from_slice(&record[demon::POTENTIALS..demon::POTENTIALS + 0x18]);
-        entry[compendium::INNATE..compendium::INNATE + 2]
-            .copy_from_slice(&record[demon::INNATE..demon::INNATE + 2]);
         entry[compendium::ID..compendium::ID + 2].copy_from_slice(&id.to_le_bytes());
+        Ok((id, entry))
+    }
+
+    /// Whether the demon in a stock slot is in the Compendium, and as it is now: its stats,
+    /// skills, level, experience, affinities, potentials and innate skill. The counters
+    /// aren't counted, since they rise without anything to see changing.
+    pub fn registration(&self, slot: usize) -> Option<Registration> {
+        let (id, mut wanted) = self.entry_for(slot).ok()?;
+        if self.can_register(id) {
+            return Some(Registration::Missing);
+        }
+        let at = compendium::TABLE + id as usize * compendium::SIZE;
+        let mut entry = self.plain[at..at + compendium::SIZE].to_vec();
+        for (to, _, len) in compendium::COUNTERS {
+            entry[to..to + len].fill(0);
+            wanted[to..to + len].fill(0);
+        }
+        Some(match entry == wanted {
+            true => Registration::Current,
+            false => Registration::Stale,
+        })
+    }
+
+    /// Registers the demon in a stock slot in the Compendium, or updates its registration, as
+    /// the game does: the entry gets what the demon has now, counters included.
+    pub fn register(&mut self, slot: usize) -> Result<u16> {
+        let (id, entry) = self.entry_for(slot)?;
+        let to = compendium::TABLE + id as usize * compendium::SIZE;
         self.plain[to..to + compendium::SIZE].copy_from_slice(&entry);
         Ok(id)
     }

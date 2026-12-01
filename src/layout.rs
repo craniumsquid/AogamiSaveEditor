@@ -287,10 +287,29 @@ pub mod compendium {
     /// Always 1.
     pub const ONE: usize = 0x56;
     /// A stamp, 4 to 8 in real saves, rising over a playthrough: not the game's version, nor
-    /// the level, nor the number of skills. The game reads every value seen.
+    /// the level, nor the number of skills. The game reads every value seen, and keeps it when
+    /// it updates a registration.
     pub const STAMP: usize = 0x57;
     /// The demon's own ID, as a u16.
     pub const ID: usize = 0xc5;
+    /// Counters the entry copies from the demon's record, which rise in battle without a
+    /// level up; what they count isn't known. A u32 at `+0x20` (from `+0x40`), a byte at
+    /// `+0x28` (from `+0x48`) and a byte at `+0xc1` (from `+0x160`).
+    pub const COUNTERS: [(usize, usize, usize); 3] =
+        [(0x20, 0x40, 4), (0x28, 0x48, 1), (0xc1, 0x160, 1)];
+
+    /// What an entry copies from the demon's record, as (entry offset, record offset,
+    /// length): everything but the skills (which drop how each was learned), the two fixed
+    /// bytes and the ID. Found in saves from before and after the game registered demons and
+    /// updated their registrations.
+    pub const FROM_RECORD: [(usize, usize, usize); 6] = [
+        (NATURAL_STATS, super::demon::NATURAL_STATS, 0x20),
+        (EXP, super::demon::EXP, 4),
+        (LEVEL, super::demon::LEVEL, 2),
+        (AFFINITIES, super::demon::AFFINITIES_FROM, AFFINITIES_LEN),
+        (POTENTIALS, super::demon::POTENTIALS, 0x18),
+        (INNATE, super::demon::INNATE, 2),
+    ];
 }
 
 /// Miracles: a byte per miracle ID. In real saves only 0 (not available), `SEEN` (available

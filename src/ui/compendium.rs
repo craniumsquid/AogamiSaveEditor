@@ -91,6 +91,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                             ui,
                             &name(r.id),
                             &line,
+                            None,
                             r.id == chosen.id,
                             changed(session, r.id),
                         )

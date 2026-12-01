@@ -162,34 +162,48 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
             }
         }
     }
-    // Each demon in stock is registered in the Compendium as it is, but Demon 201.
-    for &(id, level) in spec.demons.iter().filter(|(id, _)| *id != 201) {
+    // Each demon in stock is registered in the Compendium, as the game registers one: Demon
+    // 201 isn't, and Demon 7 is as it was two levels before.
+    for (slot, &(id, level)) in spec.demons.iter().enumerate() {
+        if id == 201 {
+            continue;
+        }
+        let record = demon::TABLE + slot * demon::SIZE;
         let at = layout::compendium::TABLE + id as usize * layout::compendium::SIZE;
-        for i in 0..7 {
-            let s = level + i as u16;
+        for (to, from, len) in layout::compendium::FROM_RECORD
+            .into_iter()
+            .chain(layout::compendium::COUNTERS)
+        {
+            plain.copy_within(record + from..record + from + len, at + to);
+        }
+        for i in 0..demon::SKILL_COUNT {
+            let from = record + demon::SKILLS + i * 8 + 4;
+            plain.copy_within(from..from + 2, at + layout::compendium::SKILLS + i * 2);
+        }
+        plain[at + layout::compendium::ONE] = 1;
+        plain[at + layout::compendium::STAMP] = 5;
+        put(&mut plain, at + layout::compendium::ID, &id.to_le_bytes());
+        if id == 7 {
+            let before = level - 2;
+            for i in 0..7 {
+                let s = before + i as u16;
+                put(
+                    &mut plain,
+                    at + layout::compendium::NATURAL_STATS + i * 2,
+                    &s.to_le_bytes(),
+                );
+            }
             put(
                 &mut plain,
-                at + layout::compendium::NATURAL_STATS + i * 2,
-                &s.to_le_bytes(),
+                at + layout::compendium::EXP,
+                &(before as u32 * 1000).to_le_bytes(),
+            );
+            put(
+                &mut plain,
+                at + layout::compendium::LEVEL,
+                &before.to_le_bytes(),
             );
         }
-        let skill = 100 + id;
-        put(
-            &mut plain,
-            at + layout::compendium::SKILLS,
-            &skill.to_le_bytes(),
-        );
-        put(
-            &mut plain,
-            at + layout::compendium::EXP,
-            &(level as u32 * 1000).to_le_bytes(),
-        );
-        put(
-            &mut plain,
-            at + layout::compendium::LEVEL,
-            &level.to_le_bytes(),
-        );
-        put(&mut plain, at + 0x56, &0x0501u16.to_le_bytes());
     }
     put(&mut plain, 0x3d32, &spec.macca.to_le_bytes());
     put(&mut plain, 0x3d4a, &spec.glory.to_le_bytes());

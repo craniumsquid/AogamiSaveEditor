@@ -2,7 +2,7 @@
 
 use super::overview::{labelled_row, read_only};
 use super::{theme, widgets, Action};
-use crate::game::Demon;
+use crate::game::{Demon, Registration};
 use crate::layout::demon;
 use crate::session::{Field, Session};
 use eframe::egui::{self, Align, Id, Layout, Rounding, Sense, Ui, Vec2};
@@ -48,8 +48,16 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
             for d in &demons {
                 let title = session.demon_label(d.slot);
                 let line = format!("Lv {} · HP {} · MP {}", d.level, d.stats[0], d.stats[1]);
-                let changed = changed(session, d.slot);
-                if list_row(ui, &title, &line, d.slot == chosen.slot, changed).clicked() {
+                let changed = changed(session, d.slot, d.id);
+                // A demon whose Compendium entry is behind it, unless it is being updated.
+                let note = match session.save().registration(d.slot) {
+                    _ if session.registering(d.id) => None,
+                    Some(Registration::Stale) => Some("Outdated in Compendium"),
+                    Some(Registration::Missing) => Some("Not in Compendium"),
+                    _ => None,
+                };
+                let chosen = d.slot == chosen.slot;
+                if list_row(ui, &title, &line, note, chosen, changed).clicked() {
                     ui.data_mut(|data| data.insert_temp(id, d.slot));
                 }
             }
@@ -60,13 +68,14 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
 }
 
 /// Whether any of a demon's stats has been changed.
-fn changed(session: &Session, slot: usize) -> bool {
+fn changed(session: &Session, slot: usize, id: u16) -> bool {
     let stats = demon::EDITABLE_STATS
         .clone()
         .map(|stat| Field::DemonStat(slot, stat));
     let skills = (0..crate::layout::SKILL_SLOTS)
         .map(|i| Field::Skill(crate::game::SkillHolder::Demon(slot), i));
-    stats.chain(skills).any(|field| {
+    let register = std::iter::once(Field::Register(id));
+    stats.chain(skills).chain(register).any(|field| {
         session
             .value(field)
             .is_some_and(|v| v != session.original(field))
@@ -78,6 +87,7 @@ pub fn list_row(
     ui: &mut Ui,
     title: &str,
     line: &str,
+    note: Option<&str>,
     chosen: bool,
     changed: bool,
 ) -> egui::Response {
@@ -113,9 +123,18 @@ pub fn list_row(
             theme::body(13.0),
             theme::MUTED,
         );
+        if let Some(note) = note {
+            ui.painter().text(
+                egui::pos2(rect.right() - 12.0, rect.top() + 17.0),
+                egui::Align2::RIGHT_CENTER,
+                note,
+                theme::body(12.0),
+                theme::ACCENT,
+            );
+        }
         if changed {
             ui.painter().text(
-                egui::pos2(rect.right() - 12.0, rect.center().y),
+                egui::pos2(rect.right() - 12.0, rect.top() + 36.0),
                 egui::Align2::RIGHT_CENTER,
                 "NEW",
                 theme::bold(13.0),
@@ -167,32 +186,60 @@ fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) 
     });
 }
 
-/// Whether the demon is in the Compendium, and a way to register it if it isn't.
+/// Whether the demon is in the Compendium as it is now, and a way to register it, or update
+/// its registration, if it isn't.
 fn compendium(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) {
+    let save = session.save();
+    let Some(registration) = save.registration(d.slot) else {
+        return;
+    };
     ui.horizontal(|ui| {
         widgets::section_title(ui, "Compendium");
-        if !Field::Register(d.id).tried() && session.save().can_register(d.id) {
+        if !Field::Register(d.id).tried() && registration != Registration::Current {
             widgets::untried(ui);
         }
     });
-    if !session.save().can_register(d.id) {
-        ui.label(egui::RichText::new("Registered.").color(theme::MUTED));
+    let registering = session.registering(d.id);
+    let text = match (registration, registering) {
+        (Registration::Current, _) => "Registered, as it is now.".to_owned(),
+        (Registration::Missing, false) => "Not registered.".to_owned(),
+        (Registration::Missing, true) => {
+            "Registered when you write to the slot, as it is then.".to_owned()
+        }
+        (Registration::Stale, false) => {
+            let level = save
+                .compendium()
+                .into_iter()
+                .find(|r| r.id == d.id)
+                .map_or(0, |r| r.level);
+            match level == d.level {
+                true => "Registered as it was before: its stats or skills have changed since."
+                    .to_owned(),
+                false => format!("Registered as it was at level {level}."),
+            }
+        }
+        (Registration::Stale, true) => {
+            "Updated when you write to the slot, as it is then.".to_owned()
+        }
+    };
+    if registration == Registration::Current {
+        ui.label(egui::RichText::new(text).color(theme::MUTED));
         return;
     }
-    let registering = session.registering(d.id);
     ui.horizontal(|ui| {
-        let (text, color) = match registering {
-            true => (
-                "Registered when you write to the slot, as it is now.",
-                theme::CHANGED,
-            ),
-            false => ("Not registered.", theme::MUTED),
+        let color = match registering {
+            true => theme::CHANGED,
+            false => theme::MUTED,
         };
         ui.label(egui::RichText::new(text).color(color));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let (label, kind) = match registering {
-                true => ("Don't register", widgets::Kind::Quiet),
-                false => ("Register in the Compendium", widgets::Kind::Secondary),
+            let (label, kind) = match (registering, registration) {
+                (true, Registration::Missing) => ("Don't register", widgets::Kind::Quiet),
+                (true, _) => ("Don't update", widgets::Kind::Quiet),
+                (false, Registration::Missing) => {
+                    ("Register in the Compendium", widgets::Kind::Secondary)
+                }
+                (false, _) => ("Update the Compendium", widgets::Kind::Secondary),
             };
             if widgets::small_button(ui, label, kind).clicked() {
                 actions.push(Action::Register(d.slot, d.id, !registering));

@@ -80,13 +80,15 @@ fn every_real_save_round_trips() {
     }
 }
 
-/// Registering a stocked demon writes the entry the game wrote for it: for each demon in
-/// stock whose entry looks just registered (its counters 0, the same stats and level), clear
-/// the entry, register the demon again, and compare everything but the stamp.
+/// Registering a stocked demon writes the entry the game wrote for it, or would write
+/// updating it. For each demon in stock registered as it is now, register it again on a copy:
+/// the entry must come out the same, but for the counters, which may have risen in battle
+/// since (never fallen).
 #[test]
 fn registering_writes_what_the_game_wrote() {
-    use aogami::layout::{compendium, demon};
-    let mut compared = 0;
+    use aogami::game::Registration;
+    use aogami::layout::compendium;
+    let (mut same, mut counted_on) = (0, 0);
     for path in saves() {
         let bytes = std::fs::read(&path).unwrap();
         let Ok(save) = GameSave::from_file_bytes(&bytes) else {
@@ -96,28 +98,33 @@ fn registering_writes_what_the_game_wrote() {
             continue;
         }
         for d in save.demons() {
-            let at = compendium::TABLE + d.id as usize * compendium::SIZE;
-            let entry = save.plain[at..at + compendium::SIZE].to_vec();
-            let record_at = demon::TABLE + d.slot * demon::SIZE;
-            let record = &save.plain[record_at..record_at + demon::SIZE];
-            let fresh = entry[0x20..0x40].iter().all(|&b| b == 0)
-                && entry[0xa8..0xc2].iter().all(|&b| b == 0)
-                && entry[..0x20] == record[..0x20]
-                && entry[compendium::LEVEL..compendium::LEVEL + 2]
-                    == record[demon::LEVEL..demon::LEVEL + 2]
-                && entry[compendium::EXP..compendium::EXP + 4]
-                    == record[demon::EXP..demon::EXP + 4];
-            if !fresh {
+            if save.registration(d.slot) != Some(Registration::Current) {
                 continue;
             }
+            let at = compendium::TABLE + d.id as usize * compendium::SIZE;
+            let entry = save.plain[at..at + compendium::SIZE].to_vec();
             let mut copy = save.clone();
             copy.plain[at..at + compendium::SIZE].fill(0);
             assert_eq!(copy.register(d.slot).unwrap(), d.id);
             let mut written = copy.plain[at..at + compendium::SIZE].to_vec();
+            // A new registration takes the newest stamp; the game kept this one.
             written[compendium::STAMP] = entry[compendium::STAMP];
+            let mut behind = false;
+            for (to, _, len) in compendium::COUNTERS {
+                let le = |b: &[u8]| b.iter().rev().fold(0u64, |n, &x| n << 8 | x as u64);
+                let (was, now) = (le(&entry[to..to + len]), le(&written[to..to + len]));
+                assert!(was <= now, "{}: demon #{}", path.display(), d.id);
+                behind |= was < now;
+                written[to..to + len].copy_from_slice(&entry[to..to + len]);
+            }
             assert_eq!(written, entry, "{}: demon #{}", path.display(), d.id);
-            compared += 1;
+            match behind {
+                false => same += 1,
+                true => counted_on += 1,
+            }
         }
     }
-    eprintln!("{compared} entries registered as the game did");
+    eprintln!(
+        "{same} entries registered as the game did, and {counted_on} with counters since risen"
+    );
 }
