@@ -99,7 +99,7 @@ jobs:
           retention-days: 30
 
   # For a version tag, a release with both builds and the notes in
-  # packaging/release-notes/<tag>.md.
+  # packaging/release-notes/<tag>.md, or the builds added to a release already made for it.
   release:
     name: Release
     needs: build
@@ -123,5 +123,10 @@ jobs:
           (cd stage && zip -r "../release/aogami-save-editor-$TAG-windows-x64.zip" aogami-save-editor)
           cp dist/aogami-save-editor-linux-x64/aogami-save-editor-linux-x64.tar.gz \
             "release/aogami-save-editor-$TAG-linux-x64.tar.gz"
-          gh release create "$TAG" --title "Aogami $TAG" \
-            --notes-file "packaging/release-notes/$TAG.md" release/*
+          # A release made on GitHub's page for the tag gets the builds added to it.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" --title "Aogami $TAG" \
+              --notes-file "packaging/release-notes/$TAG.md" release/*
+          fi
