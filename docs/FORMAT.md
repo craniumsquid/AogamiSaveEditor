@@ -192,6 +192,7 @@ them; and no amount in 21 real saves is over its item's limit.
 | The Nahobino's Max HP and MP, raised by the app through the bonuses, Rooted Soul's 30 left on top | Loaded with both |
 | A demon's Max HP and MP, raised by the app through the bonuses: Loki, in slot 6 | Loaded with both |
 | Compendium registrations updated by the app in slot 1, one after giving Cait Sith Agi | The Compendium shows each as it is in stock, Agi included |
+| A Compendium entry's Max HP and MP raised by the app, then the demon summoned | Summoned with both |
 | Essences, by the app: one never found added, one held taken out, one used put back | Each shown as such in the game |
 | Miracles, by the app: Magatsuhi Wellspring made available, Demon Proficiency III learned with its prerequisites | Offered for purchase again, and learned |
 | Divine Garrison VII learned, in slot 6, which keeps demon stock 16 | The game shows 18 |

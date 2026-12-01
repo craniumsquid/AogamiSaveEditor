@@ -97,3 +97,31 @@ jobs:
           path: upload/
           if-no-files-found: error
           retention-days: 30
+
+  # For a version tag, a release with both builds and the notes in
+  # packaging/release-notes/<tag>.md.
+  release:
+    name: Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: aogami-save-editor-*
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p release stage/aogami-save-editor
+          cp dist/aogami-save-editor-windows-x64/* stage/aogami-save-editor/
+          (cd stage && zip -r "../release/aogami-save-editor-$TAG-windows-x64.zip" aogami-save-editor)
+          cp dist/aogami-save-editor-linux-x64/aogami-save-editor-linux-x64.tar.gz \
+            "release/aogami-save-editor-$TAG-linux-x64.tar.gz"
+          gh release create "$TAG" --title "Aogami $TAG" \
+            --notes-file "packaging/release-notes/$TAG.md" release/*

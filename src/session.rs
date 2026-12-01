@@ -125,9 +125,8 @@ impl Field {
             Field::Item(_) => true,
             // Pixie's Magic and Slime's Vitality raised to 20, and Loki's HP and MP: loaded in
             // the game.
-            Field::DemonStat(..) => true,
-            // Strength to Luck loaded in the game; HP and MP not tried yet.
-            Field::CompendiumStat(_, stat) => stat >= 2,
+            // Strength to Luck, then HP and MP, for demons summoned from the Compendium too.
+            Field::DemonStat(..) | Field::CompendiumStat(..) => true,
             // Changed, taken away and added, for the Nahobino, demons and Compendium entries:
             // all loaded in the game.
             Field::Skill(..) => true,

@@ -52,9 +52,10 @@ backs up what the slot holds first.
 
 ## Getting it
 
-The app is built for Windows and Linux whenever `main` changes. On the repository's
-**Actions** page, open the latest **CI** run and download `aogami-save-editor-windows-x64` or
-`aogami-save-editor-linux-x64` from its artifacts.
+Download the latest release for Windows or Linux from the repository's **Releases** page.
+Builds of the newest changes are on the **Actions** page: open the latest **CI** run on
+`main` and download `aogami-save-editor-windows-x64` or `aogami-save-editor-linux-x64` from
+its artifacts.
 
 - **Windows:** unzip and run `aogami-save-editor.exe`. The app isn't signed, so Windows may
   show "Windows protected your PC" the first time; choose **More info**, then **Run anyway**.

@@ -459,6 +459,8 @@ fn changes_a_compendium_entry() {
     // the one in stock: Strength 25, all natural.
     assert!(ui.sees("Demon 7"));
     assert!(ui.sees("Natural 25 · bonuses 0"));
+    // All tried in the game, so none is marked.
+    assert!(!ui.sees("UNTRIED"));
     for _ in 0..3 {
         ui.click_nth("+", 2);
     }
