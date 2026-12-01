@@ -62,6 +62,9 @@ The app is built for Windows and Linux whenever `main` changes. On the repositor
   desktop with OpenGL. Choosing a folder uses the desktop's file chooser (the XDG portal);
   without one, type the folder's path.
 
+Each download includes the guide as a PDF, `How to use Aogami.pdf`, and
+`THIRD-PARTY-LICENSES.txt`, the licences of the libraries and fonts built into the app.
+
 Or build it from source with [Rust](https://rustup.rs) 1.88 or later:
 
 ```bash
@@ -69,6 +72,8 @@ cargo run --release
 ```
 
 ## Using it
+
+For every step with pictures, see [How to use Aogami](docs/HOW-TO-USE.md).
 
 1. Start the app. It looks for the game's saves and lists the slots. If it doesn't find
    them, choose the folder, type its path, or drop a slot onto the window.

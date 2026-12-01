@@ -103,7 +103,10 @@ Each is tried in the game before its field is made editable.
    actions and other demons' skills aren't offered. Skills stay packed from the first slot
    with none twice, as in every real save, and new ones are marked learned (1), as the
    Nahobino's all are. A holder's skills revert together, so the list never has a gap.
-6. **Demon Compendium.** Built, and tried in the game. Each registered demon's stats, through its bonuses,
+6. **Demon Compendium.** Built, and tried in the game. Registering a demon that isn't
+   registered isn't offered yet: an entry has bytes no demon's record holds (`+0x20`, `+0x57`,
+   which is never below the entry's skill count, and `+0xc1`), so what the game writes when it
+   registers one is to be found first, by comparing saves from before and after. Each registered demon's stats, through its bonuses,
    and its skills, by the same rules as demons in stock. An entry is at `0x18272 + ID × 224`;
    its natural stats, bonuses, skills, level, experience, potentials and innate skill match
    the demon in stock in real saves, and its skills follow the same rules (packed, none twice,
@@ -134,6 +137,13 @@ aren't encrypted; their files are Oodle-compressed, decoded by `oozextract`, whi
 nothing from the game. The app finds a Steam install from Steam's library list, or asks for
 the game's folder. Without the game, IDs are shown and items can't be added. Checked against
 the game's own files; not yet run against a whole install, only against the parts of one.
+
+## Packaging
+
+Built. Each download, for Windows and for Linux, holds the editor, the command-line tool,
+the guide as a PDF (`docs/HOW-TO-USE.md`, its pictures taken by `tests/guide.rs` on sample
+saves), `THIRD-PARTY-LICENSES.txt` (made by `cargo-about`), and the licences. The Windows
+program carries the icon, in seven sizes.
 
 ## Out of scope
 

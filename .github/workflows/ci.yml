@@ -20,11 +20,38 @@ jobs:
       # Real saves are private, so the checks against them skip themselves here.
       - run: cargo test
 
+  # What goes in every download beside the programs: the user guide, docs/HOW-TO-USE.md, as a
+  # PDF, and the licences of the libraries and fonts built into the programs. Made on every
+  # push, so a change that breaks either shows at once.
+  extras:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install markdown==3.7
+      # Printed with the runner's own Chrome.
+      - run: python3 packaging/make-guide.py extras
+      - run: sh packaging/make-notices.sh extras/THIRD-PARTY-LICENSES.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extras
+          path: |
+            extras/How to use Aogami.pdf
+            extras/THIRD-PARTY-LICENSES.txt
+          if-no-files-found: error
+          retention-days: 7
+
   # The app, to download from the run's page. Built for main, for version tags, when the
   # workflow is run by hand, and for any push whose commit message contains [build].
   build:
     name: Build (${{ matrix.name }})
-    needs: test
+    needs: [test, extras]
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.ref == 'refs/heads/main' ||
@@ -46,11 +73,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # The editor, and the command-line tool for looking inside saves.
       - run: cargo build --release --locked --bins
+      - uses: actions/download-artifact@v4
+        with:
+          name: extras
+          path: extras
       - name: Gather the files
         shell: bash
         run: |
           mkdir -p upload files
-          cp LICENSE assets/fonts/OFL-*.txt files/
+          cp LICENSE assets/fonts/OFL-*.txt extras/* files/
           if [ "$RUNNER_OS" = Windows ]; then
             cp target/release/aogami-save-editor.exe target/release/aogami-cli.exe files/
             mv files/* upload/

@@ -1,0 +1,18 @@
+Third-party licences
+====================
+
+Aogami Save Editor is built with the open-source libraries below. Their licences follow,
+each with the libraries it covers. Aogami itself is licensed under the GPL-3.0 (LICENSE). Its
+font, Barlow, is under the SIL Open Font License (OFL-Barlow.txt).
+{{#each licenses}}
+
+--------------------------------------------------------------------------------
+{{{name}}}
+
+Used by:
+{{#each used_by}}
+  - {{crate.name}} {{crate.version}}
+{{/each}}
+
+{{{text}}}
+{{/each}}
