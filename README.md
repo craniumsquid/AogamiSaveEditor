@@ -19,7 +19,7 @@ Steam Deck.
   the game lets each have.
 - **The Demon Compendium**: each registered demon's stats and skills, as a demon summoned
   from it will have them, and registering a demon in stock, or updating its registration
-  once it has grown (not yet tried in the game).
+  once it has grown.
 - **Essences**: add ones never found, take ones held out, and put used ones back.
 - **Miracles**: not available, available, or learned, with prerequisites kept whole.
 

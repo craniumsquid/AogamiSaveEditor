@@ -110,7 +110,8 @@ Each is tried in the game before its field is made editable.
    the same rules (packed, none twice, all allowed, in 1,073 entries). Level and experience
    aren't offered: an entry's natural stats come with its level.
    Registering a demon in stock, or updating its registration once it has levelled up or
-   changed, as the game does in the World of Shadows: built since, untried. Found by
+   changed, as the game does in the World of Shadows: built since, and tried in the game
+   (Cait Sith given Agi, then updated, shows Agi in the Compendium). Found by
    comparing saves from before and after a fusion and after the game updated nine
    registrations; the entry is the demon's record laid out as the game lays it out, which
    matches 55 entries the game wrote. Demons whose entry is behind them are marked in the

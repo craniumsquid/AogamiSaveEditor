@@ -612,6 +612,8 @@ fn registers_a_demon_in_the_compendium() {
     ui.click("Register in the Compendium");
     assert!(ui.sees("Registered when you write to the slot"));
     assert!(ui.sees("Demon 201: Compendium"));
+    // Tried in the game, so not marked.
+    assert!(!ui.sees("UNTRIED"));
     ui.set_scale(2.0);
     ui.snapshot("20-register");
     ui.set_scale(1.0);

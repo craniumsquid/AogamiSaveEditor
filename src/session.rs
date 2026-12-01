@@ -136,7 +136,8 @@ impl Field {
             // Made available, learned with prerequisites, and Divine Garrison VII's stock:
             // all as expected in the game.
             Field::Miracle(_) => true,
-            Field::Register(_) => false,
+            // Updated from slot 1, one demon with a skill added first: as it was in the game.
+            Field::Register(_) => true,
         }
     }
 
