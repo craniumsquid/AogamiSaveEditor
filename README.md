@@ -14,7 +14,7 @@ Steam Deck.
   skills add to HP and MP is left as it is.
 - **Items**: how many of each consumable and relic, up to the most the game lets you carry,
   and adding ones you don't have, searched by name.
-- **Demons' stats**: Strength, Vitality, Magic, Agility and Luck, the same way.
+- **Demons' stats**: Max HP and MP, Strength, Vitality, Magic, Agility and Luck, the same way.
 - **Skills**, the Nahobino's and each demon's: change, take away or add, from the skills
   the game lets each have.
 - **The Demon Compendium**: each registered demon's stats and skills, as a demon summoned

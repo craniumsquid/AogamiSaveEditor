@@ -95,7 +95,7 @@ Each is tried in the game before its field is made editable.
    new/seen/used mark, and key items tie into the story, so both stay read only.
 4. **Demon stats.** Built, and tried in the game. Strength, Vitality, Magic, Agility and Luck, through the
    bonuses as for the Nahobino, which keeps each total equal to natural plus bonuses as the
-   game expects (it resets demons' stats that aren't). HP and MP, built since and untried, go
+   game expects (it resets demons' stats that aren't). HP and MP, tried since (Loki's), go
    the same way, keeping what passive skills add on top (+30% MP on one demon).
 5. **Skills**, the Nahobino's and the demons'. Built, and tried in the game. Each can be changed, taken
    away or added, from the skills the game's `SkillData` lets that holder have: shared skills,
@@ -111,8 +111,8 @@ Each is tried in the game before its field is made editable.
    aren't offered: an entry's natural stats come with its level.
    Registering a demon in stock that isn't registered: built since, untried. Found by
    comparing saves from before and after a fusion; the entry is the demon's record laid out
-   as the game lays it out, which matches seven entries the game wrote. Demon HP and MP and
-   Compendium HP and MP are also untried.
+   as the game lays it out, which matches seven entries the game wrote. Compendium HP and MP
+   are also untried.
 7. **Essences.** Built, and tried in the game. Each essence the game names, with whether it is held (its
    amount, 0 or 1) and its status (a byte at `0x4ff2 + ID`: new `0x02`, seen `0x04`, used
    `0x10`). In 21 real saves only four combinations occur: never found (0, 0), held and new

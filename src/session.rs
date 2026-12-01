@@ -122,12 +122,13 @@ impl Field {
             Field::Value(key) => layout::tried(key),
             // Amounts changed, and items added from none, both loaded in the game.
             Field::Item(_) => true,
-            // Pixie's Magic and Slime's Vitality, raised to 20, loaded in the game.
-            // Strength to Luck, for demons in stock and in the Compendium: loaded in the game.
-            Field::DemonStat(_, stat) | Field::CompendiumStat(_, stat) => stat >= 2,
-            // Changed, taken away and added, for the Nahobino and demons: all loaded in the game.
-            // Changed, taken away and added, for the Nahobino, demons and Compendium entries,
-            // and Compendium stats: all loaded in the game.
+            // Pixie's Magic and Slime's Vitality raised to 20, and Loki's HP and MP: loaded in
+            // the game.
+            Field::DemonStat(..) => true,
+            // Strength to Luck loaded in the game; HP and MP not tried yet.
+            Field::CompendiumStat(_, stat) => stat >= 2,
+            // Changed, taken away and added, for the Nahobino, demons and Compendium entries:
+            // all loaded in the game.
             Field::Skill(..) => true,
             // Added, taken out and put back: all loaded in the game.
             Field::Essence(_) => true,
