@@ -119,12 +119,12 @@ impl Field {
             // Amounts changed, and items added from none, both loaded in the game.
             Field::Item(_) => true,
             // Pixie's Magic and Slime's Vitality, raised to 20, loaded in the game.
-            Field::DemonStat(..) => true,
+            // Strength to Luck, for demons in stock and in the Compendium: loaded in the game.
+            Field::DemonStat(_, stat) | Field::CompendiumStat(_, stat) => stat >= 2,
             // Changed, taken away and added, for the Nahobino and demons: all loaded in the game.
             // Changed, taken away and added, for the Nahobino, demons and Compendium entries,
             // and Compendium stats: all loaded in the game.
             Field::Skill(..) => true,
-            Field::CompendiumStat(..) => true,
             // Added, taken out and put back: all loaded in the game.
             Field::Essence(_) => true,
             // Made available, learned with prerequisites, and Divine Garrison VII's stock:
@@ -472,6 +472,38 @@ impl Session {
         }
     }
 
+    /// A stat as it is now: (natural, bonuses, what skills add). Skills' share is as the slot
+    /// has it; a change moves only the bonuses.
+    pub fn stat_parts(&self, field: Field) -> Option<(u64, u64, u64)> {
+        let now = self.value(field)?;
+        let (natural, bonus, total) = match field {
+            Field::Value(key) if field.is_stat() => (
+                self.save.natural(key),
+                self.save.bonus(key),
+                self.save.int(key),
+            ),
+            Field::DemonStat(slot, stat) => self.save.demon_stat(slot, stat)?,
+            Field::CompendiumStat(id, stat) => {
+                let (natural, bonus) = self.save.compendium_stat(id, stat)?;
+                (natural, bonus, natural + bonus)
+            }
+            _ => return None,
+        };
+        let extra = total.saturating_sub(natural + bonus);
+        Some((natural, now.saturating_sub(natural + extra), extra))
+    }
+
+    /// A stat's hint: its natural value, its bonuses, and what skills add, if anything.
+    pub fn stat_hint(&self, field: Field) -> String {
+        match self.stat_parts(field) {
+            Some((natural, bonus, 0)) => format!("Natural {natural} · bonuses {bonus}"),
+            Some((natural, bonus, extra)) => {
+                format!("Natural {natural} · bonuses {bonus} · skills add {extra}")
+            }
+            None => String::new(),
+        }
+    }
+
     /// A miracle's state as it is now.
     pub fn miracle(&self, id: u16) -> u8 {
         self.value(Field::Miracle(id)).unwrap_or(0) as u8
@@ -582,7 +614,11 @@ impl Session {
     /// What a field may be set to.
     pub fn range(&self, field: Field) -> RangeInclusive<u64> {
         match field {
-            Field::Value(key) if field.is_stat() => self.save.natural(key)..=stats::MAX,
+            Field::Value(key) if field.is_stat() => {
+                // From natural plus what skills add, to 999 before skills.
+                let extra = self.save.int(key) - self.save.natural(key) - self.save.bonus(key);
+                self.save.natural(key) + extra..=stats::MAX + extra
+            }
             Field::Value(key) => {
                 let max = layout::field_named(key)
                     .and_then(|f| f.ty.max())
@@ -591,8 +627,9 @@ impl Session {
             }
             Field::Item(id) => 0..=self.item_limit(id),
             Field::DemonStat(slot, stat) => {
-                let natural = self.save.demon_stat(slot, stat).map_or(0, |(n, _, _)| n);
-                natural..=stats::MAX
+                let (natural, bonus, total) = self.save.demon_stat(slot, stat).unwrap_or_default();
+                let extra = total.saturating_sub(natural + bonus);
+                natural + extra..=stats::MAX + extra
             }
             Field::Skill(..) | Field::Essence(_) | Field::Miracle(_) => 0..=u64::MAX,
             Field::CompendiumStat(id, stat) => {

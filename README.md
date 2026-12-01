@@ -10,8 +10,9 @@ Steam Deck.
 ## What it can change
 
 - **Macca** and **Glory**, up to 9,999,999 each.
-- **The Nahobino's stats**: Strength, Vitality, Magic, Agility and Luck. A change goes into
-  the stat's bonuses, as a Balm's does.
+- **The Nahobino's stats**: Strength, Vitality, Magic, Agility and Luck, and Max HP and MP
+  (not yet tried in the game). A change goes into the stat's bonuses, as a Balm's does; what
+  skills add to HP and MP is left as it is.
 - **Items**: how many of each consumable and relic, up to the most the game lets you carry,
   and adding ones you don't have, searched by name.
 - **Demons' stats**: Strength, Vitality, Magic, Agility and Luck, the same way.

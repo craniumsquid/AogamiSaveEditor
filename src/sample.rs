@@ -109,6 +109,11 @@ pub fn game_save_plain(spec: &Spec) -> Vec<u8> {
             put(&mut plain, at + i * 2, &s.to_le_bytes());
         }
     }
+    // Skills add 30 to Max HP and MP, as Rooted Soul does.
+    for at in [0x9a8, 0x9aa] {
+        let with_skills = u16::from_le_bytes([plain[at], plain[at + 1]]) + 30;
+        put(&mut plain, at, &with_skills.to_le_bytes());
+    }
     put(&mut plain, 0x9bc, &stats[0].to_le_bytes());
     put(&mut plain, 0x9be, &stats[1].to_le_bytes());
     put(&mut plain, 0x9c0, &spec.exp.to_le_bytes());

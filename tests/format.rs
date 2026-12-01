@@ -245,8 +245,20 @@ fn a_stat_changes_through_its_bonuses() {
     );
     // Below its natural value is refused.
     assert!(save.set(st, 19).is_err());
-    // Max HP isn't natural plus bonuses in real saves, so it is left alone.
-    assert!(save.set(field_named("hp_max").unwrap(), 500).is_err());
+    // Max HP has 30 from skills on top: the bonuses take the change, and the 30 stays.
+    let hp = field_named("hp_max").unwrap();
+    assert_eq!(
+        (
+            save.natural("hp_max"),
+            save.bonus("hp_max"),
+            save.int("hp_max")
+        ),
+        (180, 0, 210)
+    );
+    save.set(hp, 500).unwrap();
+    assert_eq!((save.bonus("hp_max"), save.int("hp_max")), (290, 500));
+    // Not below natural plus what skills add.
+    assert!(save.set(hp, 209).is_err());
 }
 
 #[test]
@@ -257,7 +269,8 @@ fn a_demons_stat_changes_through_its_bonuses() {
     save.set_demon_stat(0, 2, 40).unwrap();
     assert_eq!(save.demon_stat(0, 2), Some((24, 16, 40)));
     assert!(save.set_demon_stat(0, 2, 23).is_err());
-    // HP and MP aren't changed, nor an empty slot.
-    assert!(save.set_demon_stat(0, 0, 500).is_err());
+    // HP goes through its bonuses too; an empty slot is refused.
+    save.set_demon_stat(0, 0, 500).unwrap();
+    assert_eq!(save.demon_stat(0, 0), Some((22, 478, 500)));
     assert!(save.set_demon_stat(10, 2, 50).is_err());
 }

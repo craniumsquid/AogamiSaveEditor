@@ -148,10 +148,10 @@ pub const FIELDS: &[FieldDef] = &[
     field("ma_bonus", "Magic (bonuses)", 0x9a0, Ty::U16, Verified, false, ""),
     field("ag_bonus", "Agility (bonuses)", 0x9a2, Ty::U16, Verified, false, ""),
     field("lu_bonus", "Luck (bonuses)", 0x9a4, Ty::U16, Verified, false, ""),
-    field("hp_max", "Max HP", 0x9a8, Ty::U16, Verified, false,
-        "More than natural plus bonuses from level 24 on (+30, later up to +103), probably from \
-         Miracles; read only until that is understood."),
-    field("mp_max", "Max MP", 0x9aa, Ty::U16, Verified, false, ""),
+    field("hp_max", "Max HP", 0x9a8, Ty::U16, Verified, true,
+        "Natural plus bonuses plus what skills add: Rooted Soul +30, Life Spring about 15%. A \
+         change goes into the bonuses; what skills add is left as it is."),
+    field("mp_max", "Max MP", 0x9aa, Ty::U16, Verified, true, ""),
     field("st", "Strength", 0x9ac, Ty::U16, Verified, true,
         "Natural plus bonuses, in every real save. Changing it changes the bonuses, as a Balm \
          does."),
@@ -245,8 +245,9 @@ pub mod demon {
     pub const STAT_NAMES: [&str; 7] = [
         "HP", "MP", "Strength", "Vitality", "Magic", "Agility", "Luck",
     ];
-    /// The stats the editor changes: not HP and MP, which passive skills raise.
-    pub const EDITABLE_STATS: std::ops::RangeInclusive<usize> = 2..=6;
+    /// The stats the editor changes: all seven, each through its bonuses. HP and MP have what
+    /// passive skills add on top, which is left as it is.
+    pub const EDITABLE_STATS: std::ops::RangeInclusive<usize> = 0..=6;
     pub const SKILLS: usize = 0x78;
     pub const SKILL_COUNT: usize = 8;
 }
@@ -293,7 +294,9 @@ pub const SUMMONED: usize = 0x3d2e;
 /// The Nahobino's stats that are natural plus bonuses: each total's key, and where its
 /// natural part and bonus part are, as offsets back from the total.
 pub mod stats {
-    pub const TOTALS: [&str; 5] = ["st", "vi", "ma", "ag", "lu"];
+    /// Max HP and MP are natural plus bonuses plus what skills add (Rooted Soul +30, Life and
+    /// Mana Spring about 15%); the others are natural plus bonuses.
+    pub const TOTALS: [&str; 7] = ["hp_max", "mp_max", "st", "vi", "ma", "ag", "lu"];
     /// The total is `NATURAL_BACK` bytes after the natural part and `BONUS_BACK` after the bonus.
     pub const NATURAL_BACK: usize = 0x20;
     pub const BONUS_BACK: usize = 0x10;

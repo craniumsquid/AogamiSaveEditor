@@ -192,12 +192,18 @@ impl GameSave {
             bail!("{} holds at most {max}", f.key);
         }
         if layout::stats::TOTALS.contains(&f.key) {
-            // A stat is natural plus bonuses: the bonuses take the difference, as a Balm's do.
-            let natural = self.uint(f.offset - layout::stats::NATURAL_BACK, 2);
-            if value < natural {
-                bail!("{} can't be less than its natural {natural}", f.key);
+            // The bonuses take the change, as a Balm's do; what skills add stays as it is.
+            let bonus_at = f.offset - layout::stats::BONUS_BACK;
+            let bonus =
+                self.uint(bonus_at, 2) as i64 + value as i64 - self.uint(f.offset, 2) as i64;
+            if bonus < 0 {
+                bail!(
+                    "{} can't be less than its natural {} and what skills add",
+                    f.key,
+                    value as i64 - bonus
+                );
             }
-            self.put_uint(f.offset - layout::stats::BONUS_BACK, 2, value - natural);
+            self.put_uint(bonus_at, 2, bonus as u64);
         }
         self.put_uint(f.offset, f.ty.size(), value);
         Ok(())
@@ -327,7 +333,7 @@ impl GameSave {
     /// Sets the stat a demon summoned from the Compendium will have, through its bonuses.
     pub fn set_compendium_stat(&mut self, id: u16, stat: usize, total: u64) -> Result<()> {
         if !demon::EDITABLE_STATS.contains(&stat) {
-            bail!("a demon's HP and MP aren't changed: passive skills raise them");
+            bail!("a demon has stats 0 to 6");
         }
         let at = self.entry_at(id)? + stat * 2;
         let natural = self.uint(at + compendium::NATURAL_STATS, 2);
@@ -393,14 +399,16 @@ impl GameSave {
     /// so the total stays natural plus bonuses as the game expects.
     pub fn set_demon_stat(&mut self, slot: usize, stat: usize, total: u64) -> Result<()> {
         if !demon::EDITABLE_STATS.contains(&stat) {
-            bail!("a demon's HP and MP aren't changed: passive skills raise them");
+            bail!("a demon has stats 0 to 6");
         }
         let at = self.demon_at(slot)? + stat * 2;
-        let natural = self.uint(at + demon::NATURAL_STATS, 2);
-        if total < natural || total > u16::MAX as u64 {
-            bail!("a stat can't be less than its natural {natural}");
+        // The bonuses take the change; what passive skills add to HP and MP stays as it is.
+        let bonus = self.uint(at + demon::BONUS_STATS, 2) as i64 + total as i64
+            - self.uint(at + demon::CURRENT_STATS, 2) as i64;
+        if bonus < 0 || total > u16::MAX as u64 {
+            bail!("a stat can't be less than its natural value and what skills add");
         }
-        self.put_uint(at + demon::BONUS_STATS, 2, total - natural);
+        self.put_uint(at + demon::BONUS_STATS, 2, bonus as u64);
         self.put_uint(at + demon::CURRENT_STATS, 2, total);
         Ok(())
     }

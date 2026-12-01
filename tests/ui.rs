@@ -211,11 +211,11 @@ fn raises_a_stat_through_its_bonuses() {
     ui.click("Nahobino");
     assert_eq!(ui.app.tab(), Tab::Nahobino);
     assert!(ui.sees("Natural 20 · bonuses 0 · up to 999"));
-    // Tried in the game, so not marked.
-    assert!(!ui.sees("UNTRIED"));
+    // Tried in the game, so not marked: only Max HP and MP, new, are.
+    assert_eq!(ui.find_all("UNTRIED").len(), 2);
     // Strength is the first stat: up five.
     for _ in 0..5 {
-        ui.click_nth("+", 0);
+        ui.click_nth("+", 2);
     }
     assert_eq!(
         ui.app.session().unwrap().value(Field::Value("st")),
@@ -341,10 +341,10 @@ fn raises_a_demons_stat_through_its_bonuses() {
     // The first demon, Demon 115 at level 22, is chosen; its Strength is 24, all natural.
     assert!(ui.sees("Demon 115"));
     assert!(ui.sees("Natural 24 · bonuses 0"));
-    // Tried in the game, so not marked.
-    assert!(!ui.sees("UNTRIED"));
+    // Tried in the game, so not marked: only Max HP and MP, new, are.
+    assert_eq!(ui.find_all("UNTRIED").len(), 2);
     for _ in 0..6 {
-        ui.click_nth("+", 0);
+        ui.click_nth("+", 2);
     }
     assert_eq!(
         ui.app.session().unwrap().value(Field::DemonStat(0, 2)),
@@ -459,7 +459,7 @@ fn changes_a_compendium_entry() {
     assert!(ui.sees("Demon 7"));
     assert!(ui.sees("Natural 27 · bonuses 0"));
     for _ in 0..3 {
-        ui.click_nth("+", 0);
+        ui.click_nth("+", 2);
     }
     assert!(ui.sees("Demon 7 in the Compendium: Strength"));
     // Its skill, Skill 107, swapped for Skill 6.
@@ -563,5 +563,37 @@ fn learns_miracles_with_their_prerequisites() {
         ),
         (Some(7), Some(7), Some(7), Some(0))
     );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn raises_max_hp_keeping_what_skills_add() {
+    let (dir, mut ui) = app_with_game("max-hp");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Nahobino");
+    // Max HP 210: natural 180, no bonuses, 30 from skills.
+    assert!(ui.sees("Natural 180 · bonuses 0 · skills add 30 · up to 999"));
+    assert!(ui.sees("UNTRIED"));
+    for _ in 0..5 {
+        ui.click_nth("+", 0);
+    }
+    assert_eq!(
+        ui.app.session().unwrap().value(Field::Value("hp_max")),
+        Some(215)
+    );
+    assert!(ui.sees("Natural 180 · bonuses 5 · skills add 30 · up to 999"));
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(
+        (
+            save.natural("hp_max"),
+            save.bonus("hp_max"),
+            save.int("hp_max")
+        ),
+        (180, 5, 215)
+    );
+    assert_eq!(save.int("mp_max"), 150);
     std::fs::remove_dir_all(&dir).unwrap();
 }

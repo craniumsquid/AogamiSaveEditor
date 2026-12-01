@@ -19,8 +19,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
             egui::RichText::new(format!(
                 "{} in stock. Each stat is its natural value plus bonuses, as for \
                  the Nahobino: a change goes into the bonuses, so a stat can't go below its \
-                 natural value. HP and MP are raised by passive skills too, so they stay as \
-                 they are.",
+                 natural value; HP and MP keep what passive skills add on top.",
                 demons.len()
             ))
             .color(theme::MUTED),
@@ -126,7 +125,6 @@ pub fn list_row(
 }
 
 fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) {
-    let save = session.save();
     widgets::card(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -142,16 +140,12 @@ fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) 
         ui.add_space(4.0);
         widgets::section_title(ui, "Stats");
         for stat in demon::EDITABLE_STATS {
-            let Some((natural, _, _)) = save.demon_stat(d.slot, stat) else {
-                continue;
-            };
             let field = Field::DemonStat(d.slot, stat);
-            let bonus = session
-                .value(field)
-                .unwrap_or(natural)
-                .saturating_sub(natural);
+            if session.value(field).is_none() {
+                continue;
+            }
             // The cap is on the Max button; the panel is too narrow to repeat it.
-            let hint = format!("Natural {natural} · bonuses {bonus}");
+            let hint = session.stat_hint(field);
             let name = demon::STAT_NAMES[stat];
             labelled_row(ui, session, field, name, &hint, 1, actions);
         }
@@ -164,8 +158,6 @@ fn detail(ui: &mut Ui, session: &Session, d: &Demon, actions: &mut Vec<Action>) 
         );
         ui.add_space(8.0);
         widgets::section_title(ui, "Read only");
-        read_only(ui, "HP", &d.stats[0].to_string());
-        read_only(ui, "MP", &d.stats[1].to_string());
         read_only(ui, "Experience", &widgets::grouped(d.exp));
         read_only(ui, "Number in the game's tables", &format!("#{}", d.id));
     });

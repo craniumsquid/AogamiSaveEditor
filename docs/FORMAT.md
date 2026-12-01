@@ -109,8 +109,10 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
 - The save time at `0x4f4` is the local time of the computer that saved.
 - Strength, Vitality, Magic, Agility and Luck at `0x9ac`–`0x9b4` are always the natural value
   (`0x98c`–`0x994`) plus the bonuses (`0x99c`–`0x9a4`), in all 21 saves. Max HP and MP at
-  `0x9a8` and `0x9aa` are not: they are 30 more from level 24, and up to 103 more later (MP up
-  to 89 more), probably from Miracles, which the save keeps elsewhere.
+  `0x9a8` and `0x9aa` are not: they also have what the Nahobino's passive skills add. Rooted
+  Soul adds 30 to each (every save that has it, none without), and Life Spring and Mana Spring
+  about 15% of natural plus bonuses plus that 30 (slot 4: MP 318 + 20 + 30, + 55 = 423; slot
+  5: HP 457 + 30, + 73 = 560). No miracle raises them.
 - `0x53a` is `1` in every Creation save and `2` in the Vengeance save: it is the canon.
   `0x69ca2`, published as splitting the same way, is `0xf0` in the Vengeance save but goes
   from `0x28` to `0x2f` within Creation, so it is story progress, not the canon.

@@ -14,8 +14,9 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         egui::Label::new(
             egui::RichText::new(
                 "Each stat is its natural value, from the level and the points you assigned, \
-                 plus bonuses from Balms. A change here changes the bonuses, as a Balm does, so \
-                 a stat can't go below its natural value.",
+                 plus bonuses from Balms; Max HP and MP also have what skills add, such as \
+                 Rooted Soul's 30. A change here changes the bonuses, as a Balm does, so a stat \
+                 can't go below its natural value and what skills add.",
             )
             .color(theme::MUTED),
         )
@@ -27,12 +28,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         widgets::section_title(ui, "Stats");
         for key in stats::TOTALS {
             let field = Field::Value(key);
-            let natural = save.natural(key);
-            let bonus = session
-                .value(field)
-                .unwrap_or(natural)
-                .saturating_sub(natural);
-            let hint = format!("Natural {natural} · bonuses {bonus} · up to {}", stats::MAX);
+            let hint = format!("{} · up to {}", session.stat_hint(field), stats::MAX);
             field_row(ui, session, field, &hint, 1, actions);
         }
     });
@@ -60,9 +56,8 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         ui.add(
             egui::Label::new(
                 egui::RichText::new(
-                    "Max HP and MP are more than natural plus bonuses later in the game, from \
-                     something not yet found, so they can't be changed yet. Level and \
-                     experience are best raised with the game's own Gospels and Grimoires.",
+                    "Level and experience are best raised with the game's own Gospels and \
+                     Grimoires.",
                 )
                 .font(theme::body(13.0))
                 .color(theme::MUTED),

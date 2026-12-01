@@ -118,15 +118,11 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                 ui.add_space(4.0);
                 widgets::section_title(ui, "Stats");
                 for stat in demon::EDITABLE_STATS {
-                    let Some((natural, _)) = save.compendium_stat(chosen.id, stat) else {
-                        continue;
-                    };
                     let field = Field::CompendiumStat(chosen.id, stat);
-                    let bonus = session
-                        .value(field)
-                        .unwrap_or(natural)
-                        .saturating_sub(natural);
-                    let hint = format!("Natural {natural} · bonuses {bonus}");
+                    if session.value(field).is_none() {
+                        continue;
+                    }
+                    let hint = session.stat_hint(field);
                     labelled_row(
                         ui,
                         session,
@@ -141,11 +137,6 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                 super::skills::show(ui, session, SkillHolder::Compendium(chosen.id), actions);
                 ui.add_space(8.0);
                 widgets::section_title(ui, "Read only");
-                for stat in 0..2 {
-                    if let Some((natural, bonus)) = save.compendium_stat(chosen.id, stat) {
-                        read_only(ui, demon::STAT_NAMES[stat], &format!("{}", natural + bonus));
-                    }
-                }
                 read_only(ui, "Experience", &widgets::grouped(chosen.exp));
                 match save.compendium_innate(chosen.id) {
                     Some(0) | None => read_only(ui, "Innate skill", "None"),
