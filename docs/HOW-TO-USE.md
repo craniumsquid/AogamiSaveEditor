@@ -53,6 +53,10 @@ right lists your changes.
 The **Overview** tab has Macca and Glory, each up to 9,999,999. Use **−** and **+**, type a
 number, or click **Max**. Below them are your canon, difficulty and play time, to look at.
 
+**Miman found** is there too, up to 200. Raising it marks Miman found, as if you had picked
+them up, so they're gone from the map and Gustave rewards you for them as usual. Lowering it
+puts the last ones back. The 5 Glory each gives when found isn't added; raise Glory for that.
+
 ![The Overview tab with Macca raised](images/guide/02-overview.png)
 
 ## 3. The Nahobino

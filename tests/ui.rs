@@ -699,3 +699,24 @@ fn registers_a_demon_never_had() {
     assert!(ui.sees("3 demons registered"));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn changes_the_miman_found() {
+    let (dir, mut ui) = app("miman");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    assert!(ui.sees("Miman found"));
+    // The sample has none found; + marks five.
+    ui.click_nth("+", 2);
+    assert_eq!(ui.app.session().unwrap().value(Field::MimanFound), Some(5));
+    assert!(ui.sees("UNTRIED"));
+    ui.set_scale(2.0);
+    ui.snapshot("23-miman");
+    ui.set_scale(1.0);
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    assert!(ui.app.dialog().is_none());
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    assert_eq!(save.miman_found(), 5);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

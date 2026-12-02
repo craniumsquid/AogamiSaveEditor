@@ -274,3 +274,31 @@ fn a_demons_stat_changes_through_its_bonuses() {
     assert_eq!(save.demon_stat(0, 0), Some((22, 478, 500)));
     assert!(save.set_demon_stat(10, 2, 50).is_err());
 }
+
+#[test]
+fn miman_found_are_counted_and_set_by_their_bits() {
+    let mut save = GameSave::from_file_bytes(&sample::game_save(&Spec::default())).unwrap();
+    let at = layout::miman::TABLE;
+    // Two found, as a real save has them: the first and the 50th.
+    save.plain[at] = 0b1;
+    save.plain[at + 6] = 0b10;
+    assert_eq!(save.miman_found(), 2);
+    let before = save.plain.clone();
+    // Raising marks the first not found; nothing outside the field changes.
+    save.set_miman_found(5).unwrap();
+    assert_eq!(save.miman_found(), 5);
+    assert_eq!(save.plain[at], 0b1111);
+    let lines = aogami::diff::report(&before, &save.plain);
+    assert!(lines.len() <= 1, "{lines:#?}");
+    // Lowering unmarks the last found: the 50th goes first.
+    save.set_miman_found(4).unwrap();
+    assert_eq!((save.plain[at], save.plain[at + 6]), (0b1111, 0));
+    save.set_miman_found(0).unwrap();
+    assert!(save.plain[at..at + 32].iter().all(|&b| b == 0));
+    // All 200; no more.
+    save.set_miman_found(200).unwrap();
+    assert_eq!(save.miman_found(), 200);
+    assert!(save.set_miman_found(201).is_err());
+    // The bits after the field are left alone.
+    assert_eq!(save.plain[at + 32..at + 40], before[at + 32..at + 40]);
+}

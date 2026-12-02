@@ -572,6 +572,54 @@ impl GameSave {
         Ok(())
     }
 
+    /// How many Miman have been found: see [`layout::miman`].
+    pub fn miman_found(&self) -> u64 {
+        (0..layout::miman::BITS)
+            .filter(|&i| self.miman_bit(i))
+            .count() as u64
+    }
+
+    fn miman_bit(&self, i: usize) -> bool {
+        self.plain[layout::miman::TABLE + i / 8] >> (i % 8) & 1 != 0
+    }
+
+    fn set_miman_bit(&mut self, i: usize, found: bool) {
+        let at = layout::miman::TABLE + i / 8;
+        match found {
+            true => self.plain[at] |= 1 << (i % 8),
+            false => self.plain[at] &= !(1 << (i % 8)),
+        }
+    }
+
+    /// Marks Miman found, or not, until `count` are: raising it marks the first not found,
+    /// area by area; lowering it unmarks the last found. Which bits are real Miman isn't
+    /// known, so the game may count fewer than are marked.
+    pub fn set_miman_found(&mut self, count: u64) -> Result<()> {
+        if count > layout::miman::TOTAL {
+            bail!("the game has {} Miman", layout::miman::TOTAL);
+        }
+        let mut now = self.miman_found();
+        for i in 0..layout::miman::BITS {
+            if now >= count {
+                break;
+            }
+            if !self.miman_bit(i) {
+                self.set_miman_bit(i, true);
+                now += 1;
+            }
+        }
+        for i in (0..layout::miman::BITS).rev() {
+            if now <= count {
+                break;
+            }
+            if self.miman_bit(i) {
+                self.set_miman_bit(i, false);
+                now -= 1;
+            }
+        }
+        Ok(())
+    }
+
     /// A miracle's state byte: see [`layout::miracles`].
     pub fn miracle(&self, id: u16) -> Option<u8> {
         let id = id as usize;

@@ -312,6 +312,17 @@ pub mod compendium {
     ];
 }
 
+/// Miman found: a bit per Miman, set once found. The save keeps no count; the game counts the
+/// bits. Five map areas of 50 bits each, as the game's `MimanData` gives them, in the 32
+/// bytes from `TABLE` (the bits after them are something else). The game has 200 Miman, as
+/// Gustave's 40 rewards, every 5 to 200, show, so 50 of the 250 bits are never set; which
+/// isn't known. Finding one also gives 5 Glory, which the save keeps in Glory as usual.
+pub mod miman {
+    pub const TABLE: usize = 0x62f2;
+    pub const BITS: usize = 250;
+    pub const TOTAL: u64 = 200;
+}
+
 /// Miracles: a byte per miracle ID. In real saves only 0 (not available), `SEEN` (available
 /// to buy) and `LEARNED` occur, and a miracle is learned only with its prerequisite learned.
 pub mod miracles {

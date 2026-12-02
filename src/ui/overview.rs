@@ -73,6 +73,18 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         }
     });
     ui.add_space(12.0);
+    widgets::card(ui, |ui| {
+        ui.set_width(ui.available_width());
+        widgets::section_title(ui, "Miman");
+        let hint = format!(
+            "Of {}. Raising it marks Miman found, area by area; lowering it unmarks the last \
+             found. Gustave's rewards are claimed from him as usual; the 5 Glory each gives on \
+             finding isn't added.",
+            crate::layout::miman::TOTAL
+        );
+        field_row(ui, session, Field::MimanFound, &hint, 5, actions);
+    });
+    ui.add_space(12.0);
 
     let save = session.save();
     let s = session.summary();

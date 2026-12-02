@@ -49,6 +49,8 @@ pub enum Field {
     /// Registering a demon the player hasn't had, as the game's tables have it at its base
     /// level, by its ID: 0 not, 1 registered.
     NewEntry(u16),
+    /// How many Miman have been found.
+    MimanFound,
 }
 
 /// What a miracle's state means, in words.
@@ -117,6 +119,7 @@ impl Field {
             Field::Essence(id) => format!("Essence #{id}"),
             Field::Miracle(id) => format!("Miracle #{id}"),
             Field::Register(id) | Field::NewEntry(id) => format!("Demon #{id}: Compendium"),
+            Field::MimanFound => "Miman found".to_owned(),
         }
     }
 
@@ -141,6 +144,7 @@ impl Field {
             // Updated from slot 1, one demon with a skill added first: as it was in the game.
             Field::Register(_) => true,
             Field::NewEntry(_) => false,
+            Field::MimanFound => false,
         }
     }
 
@@ -222,6 +226,7 @@ impl Session {
                 values.insert(Field::Register(d.id), 0);
             }
         }
+        values.insert(Field::MimanFound, save.miman_found());
         for id in 0..layout::miracles::COUNT as u16 {
             if let Some(state) = save.miracle(id) {
                 values.insert(Field::Miracle(id), state as u64);
@@ -713,6 +718,7 @@ impl Session {
                 .map_or(0, |(amount, status)| essence_value(amount, status)),
             Field::Miracle(id) => self.save.miracle(id).unwrap_or(0) as u64,
             Field::Register(_) | Field::NewEntry(_) => 0,
+            Field::MimanFound => self.save.miman_found(),
         }
     }
 
@@ -740,6 +746,7 @@ impl Session {
                 0..=u64::MAX
             }
             Field::NewEntry(_) => 0..=1,
+            Field::MimanFound => 0..=layout::miman::TOTAL,
             Field::CompendiumStat(id, stat) => {
                 let natural = self.save.compendium_stat(id, stat).map_or(0, |(n, _)| n);
                 natural..=stats::MAX
@@ -877,6 +884,7 @@ impl Session {
                         bail!("the demon to register moved in the stock");
                     }
                 }
+                Field::MimanFound => save.set_miman_found(change.after)?,
                 Field::NewEntry(id) => {
                     let base = self
                         .game()

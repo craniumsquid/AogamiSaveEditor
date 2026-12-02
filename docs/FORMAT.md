@@ -76,6 +76,7 @@ in each save before it reads anything by offset.
 | `0x4ff2..0x5372` | A byte per item ID; for essences, new (`0x02`), seen (`0x04`) and used (`0x10`) bits | checked here for essences |
 | `0x18272` | Demon Compendium: an entry of 224 bytes per demon ID (0 to 394), all zero until registered. See below | checked here |
 | `0x59d52` | Quests: 224 × 26 bytes | inferred |
+| `0x62f2` | Miman found: a bit per Miman, five map areas of 50 bits (32 bytes); no count is kept. See below | checked here |
 | `0x68c5` | Last Leyline Fount; an invalid one sends the game to the title screen | verified |
 | `0x69cf5..0x69cfd` | Vengeance alignment choices, a bit each | verified |
 | `0x6a08a`, `0x6a08b` | Cycles and endings | verified |
@@ -156,6 +157,12 @@ Normal), one Canon of Vengeance slot (level 3, Hard, 4 minutes in), and both set
   counters, the demon's having risen since. Recruiting a demon not yet registered registers
   it too. Around `0x180c8` some bits changed with the fusion, but not with the updates;
   what they map to isn't known, so they aren't written.
+- Miman: saves from just before and after finding the 28th have 27 and 28 bits set from
+  `0x62f2`, and finding it set bit 4 of `0x62f3`, gave 5 Glory, raised every demon's
+  `+0x44` by 10, and cleared bits 6 and 7 of `0x80e7` (not understood). No byte holds the
+  count. The game's `Map/MimanData` gives five areas (60 to 64) 50 each, and Gustave's
+  `Facility/ShopTable` table 1 has 40 rewards, at every 5 Miman to 200. Bits from
+  `0x6312` on come and go between saves, so they're something else.
 - `0x9ca` is `0` at level 3, which with `1` at level 4 fits a point a level.
 
 ## The game's own files
