@@ -133,6 +133,20 @@ Each is tried in the game before its field is made editable.
    stock: the game works the limit out from the miracles learned when a save loads, so
    `0x3d31` needn't change (slot 6 keeps 16 there; the game shows 18).
 
+### Next
+
+9. **Registering demons never had.** In progress. A new Compendium entry built from the
+   game's `NKMBaseTable`, at the demon's base level, as the game would register one just
+   recruited. Checked against 1,298 real entries: affinities, potentials and innate skill
+   match every one, base skills come first in every entry at its base level, and base
+   stats match 547 of 564 (the rest have a point more in some stats). Which demons the
+   Compendium takes is still to be read from the game's fusion data (`UniteTable`).
+10. **Miman found.** Changing how many Miman have been found. Where the save keeps the count,
+    and whether each Miman has its own flag, is to be found by comparing saves from before
+    and after finding one.
+11. **Switching miracles off.** Set aside for now: where a save keeps a learned miracle
+    switched off is to be found the same way.
+
 ### Names from the game
 
 Built. As in Nautiloid, nothing from the game is shipped: item and demon names, and each
