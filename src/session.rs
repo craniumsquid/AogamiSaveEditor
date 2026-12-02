@@ -143,7 +143,8 @@ impl Field {
             Field::Miracle(_) => true,
             // Updated from slot 1, one demon with a skill added first: as it was in the game.
             Field::Register(_) => true,
-            Field::NewEntry(_) => false,
+            // Kelpie, never had, registered at its base level: in the Compendium in the game.
+            Field::NewEntry(_) => true,
             Field::MimanFound => false,
         }
     }

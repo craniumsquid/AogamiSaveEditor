@@ -135,7 +135,8 @@ Each is tried in the game before its field is made editable.
 
 ### Next
 
-9. **Registering demons never had.** Built, untried. From the Compendium tab, any of the
+9. **Registering demons never had.** Built, and tried in the game: Kelpie, never had,
+   registered and shown in the Compendium. From the Compendium tab, any of the
    275 demons the Compendium holds that isn't registered or in stock, at its base level, as
    the game registers a demon just recruited: base stats and skills from the game's
    `NKMBaseTable`, no experience, nothing counted. Which demons it holds comes from the
