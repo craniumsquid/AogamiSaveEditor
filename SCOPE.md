@@ -135,12 +135,14 @@ Each is tried in the game before its field is made editable.
 
 ### Next
 
-9. **Registering demons never had.** In progress. A new Compendium entry built from the
-   game's `NKMBaseTable`, at the demon's base level, as the game would register one just
-   recruited. Checked against 1,298 real entries: affinities, potentials and innate skill
-   match every one, base skills come first in every entry at its base level, and base
-   stats match 547 of 564 (the rest have a point more in some stats). Which demons the
-   Compendium takes is still to be read from the game's fusion data (`UniteTable`).
+9. **Registering demons never had.** Built, untried. From the Compendium tab, any of the
+   275 demons the Compendium holds that isn't registered or in stock, at its base level, as
+   the game registers a demon just recruited: base stats and skills from the game's
+   `NKMBaseTable`, no experience, nothing counted. Which demons it holds comes from the
+   game's fusion data: every demon used but Tao and Yoko, who join the party. Checked
+   against 1,298 real entries (see `docs/FORMAT.md`); 23 the game wrote for demons just
+   recruited match byte for byte, but for the stamp. A bit near `0x180c8` changed when a
+   demon was fused, but no numbering by demon ID fits it; it isn't written.
 10. **Miman found.** Changing how many Miman have been found. Where the save keeps the count,
     and whether each Miman has its own flag, is to be found by comparing saves from before
     and after finding one.

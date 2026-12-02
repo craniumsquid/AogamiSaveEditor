@@ -117,6 +117,11 @@ you'll summon.
 
 ![The Compendium tab](images/guide/08-compendium.png)
 
+**Register a demon…** adds a demon you've never had, as the game registers one just
+recruited: at its base level, with its base skills. Search by name or race. A demon in your
+stock is registered from the Demons tab instead, as it is. Once written, its stats and
+skills can be changed like any other entry's.
+
 ## 8. Miracles
 
 The **Miracles** tab lists every miracle with its Glory cost, the miracle it needs first,

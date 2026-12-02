@@ -13,16 +13,24 @@
 //! | `Blueprints/Gamedata/BinTable/GodParameter/Table/GodParameterDataTable` | A 20-byte row per miracle: ID (u16) at `+0`, order (u16) `+2`, prerequisite miracle (u16) `+4`, category `+6`, Nahobino level needed `+7`, Glory cost (u16) `+12`, whether it can be switched off `+14` |
 //! | `L10N/en/.../GodParameter/Message/GodParameterName`, `GodParameterHelpMessage` | A name and a description per miracle ID |
 //! | `Blueprints/Gamedata/BinTable/Item/ItemTable` | Item limits: consumables in table 0 (ID at `+0x10`, limit at `+0x3a`), key items in table 3 (ID at `+0`, limit at `+5`) |
+//! | `Blueprints/Gamedata/BinTable/Devil/NKMBaseTable` | Each demon at its base level, for registering one in the Compendium: see [`demons`] |
+//! | `Blueprints/Gamedata/BinTable/Unite/UniteTable` | Fusions; table 4 lists the special fusions, 12-byte rows with the result (u16) at `+10` |
+//! | `L10N/en/Blueprints/Gamedata/BinTable/Common/DevilRace` | A name per race |
 
+pub mod demons;
 pub mod pak;
-pub mod tables;
+mod tables;
 
 use anyhow::{bail, Context, Result};
+pub use demons::DemonBase;
 use pak::Pak;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 const CONTENT: &str = "Project/Content/";
+const DEMON_TABLE: &str = "Blueprints/Gamedata/BinTable/Devil/NKMBaseTable.uexp";
+const FUSION_TABLE: &str = "Blueprints/Gamedata/BinTable/Unite/UniteTable.uexp";
+const RACE_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Common/DevilRace.uexp";
 const ITEM_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Item/ItemName.uexp";
 const DEMON_NAMES: &str = "L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName.uexp";
 const ITEM_TABLE: &str = "Blueprints/Gamedata/BinTable/Item/ItemTable.uexp";
@@ -108,6 +116,10 @@ pub struct GameData {
     /// The miracles the game uses, in the game's order.
     miracles: Vec<Miracle>,
     item_limits: HashMap<usize, u8>,
+    /// The demons the Compendium can hold, at their base level. Empty when the game's demon
+    /// tables couldn't be read: the rest still works without them.
+    demon_bases: HashMap<u16, DemonBase>,
+    race_names: Vec<String>,
 }
 
 /// The game's `Paks` folder, given the game's folder or any folder on the way to it.
@@ -282,8 +294,25 @@ impl GameData {
                 }
             }
         }
+        // Read apart from the rest, so a change to these tables leaves names and limits working.
+        let demon_bases = read(DEMON_TABLE)
+            .and_then(|nkm| {
+                demons::read(&nkm, &read(FUSION_TABLE)?, crate::layout::compendium::COUNT)
+            })
+            .unwrap_or_else(|e| {
+                eprintln!("the game's demon tables couldn't be read: {e:#}");
+                HashMap::new()
+            });
+        let race_names = read(RACE_NAMES)
+            .map(|b| tables::texts(&b))
+            .unwrap_or_else(|e| {
+                eprintln!("the game's race names couldn't be read: {e:#}");
+                Vec::new()
+            });
         Ok(GameData {
             source: paks,
+            demon_bases,
+            race_names,
             item_names,
             demon_names,
             skill_names,
@@ -341,6 +370,25 @@ impl GameData {
 
     pub fn item_count(&self) -> usize {
         self.item_names.len()
+    }
+
+    /// A demon the Compendium can hold, at its base level.
+    pub fn demon_base(&self, id: u16) -> Option<&DemonBase> {
+        self.demon_bases.get(&id)
+    }
+
+    /// Every demon the Compendium can hold, by ID.
+    pub fn compendium_demons(&self) -> Vec<&DemonBase> {
+        let mut out: Vec<&DemonBase> = self.demon_bases.values().collect();
+        out.sort_by_key(|d| d.id);
+        out
+    }
+
+    /// A race's name, such as Fairy.
+    pub fn race_name(&self, race: u16) -> Option<&str> {
+        self.race_names
+            .get(race as usize)
+            .and_then(|s| tables::used(s))
     }
 }
 
@@ -432,6 +480,24 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
         })
         .collect();
     let miracle_help: Vec<String> = (0..=20).map(|i| format!("Does thing {i}.")).collect();
+    // Demons 1 to 20 and 115 and 201 can be registered, 20 by special fusion; 21 joins the
+    // party and can't. Demon n is level n + 1, of race n % 4.
+    let bases: Vec<DemonBase> = (1..=20u16)
+        .chain([115, 201])
+        .map(|id| DemonBase {
+            id,
+            race: id % 4,
+            level: id + 1,
+            stats: std::array::from_fn(|i| 20 + id + i as u16),
+            skills: vec![100 + id, 200 + id],
+            innate: 500 + id,
+            affinities: std::array::from_fn(|i| if i == 3 { 50 } else { 100 }),
+            potentials: std::array::from_fn(|i| (i as i16 % 3) - 1),
+            special: id == 20,
+        })
+        .collect();
+    let (demon_table, fusion_table) = demons::build(&bases, &[21], 500);
+    let races: Vec<String> = (0..4).map(|i| format!("Race {i}")).collect();
     let item_table = tables::build_tbcr(
         0x25,
         &[
@@ -451,6 +517,9 @@ pub fn build_sample(dir: &Path, unused: &[usize]) -> Result<PathBuf> {
         (MIRACLE_NAMES, tables::build_texts(&refs(&miracle_names))),
         (MIRACLE_HELP, tables::build_texts(&refs(&miracle_help))),
         (ITEM_TABLE, item_table),
+        (DEMON_TABLE, demon_table),
+        (FUSION_TABLE, fusion_table),
+        (RACE_NAMES, tables::build_texts(&refs(&races))),
     ];
     let paks = dir.join(FOLDER).join("Project/Content/Paks");
     std::fs::create_dir_all(&paks)?;
@@ -495,6 +564,10 @@ mod tests {
                 (Some(2), 30, "Miracle 3")
             );
             assert_eq!(data.miracle(11).unwrap().prerequisite, None);
+            assert_eq!(data.compendium_demons().len(), 22);
+            assert_eq!(data.demon_base(3).unwrap().level, 4);
+            assert!(data.demon_base(21).is_none());
+            assert_eq!(data.race_name(2), Some("Race 2"));
         }
         assert!(GameData::load(&dir.join("nowhere")).is_err());
         std::fs::remove_dir_all(&dir).unwrap();

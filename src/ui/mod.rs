@@ -98,9 +98,9 @@ impl Tab {
             Field::Register(_) => Tab::Demons,
             Field::DemonStat(..) => Tab::Demons,
             Field::Skill(SkillHolder::Nahobino, _) => Tab::Nahobino,
-            Field::Skill(SkillHolder::Compendium(_), _) | Field::CompendiumStat(..) => {
-                Tab::Compendium
-            }
+            Field::Skill(SkillHolder::Compendium(_), _)
+            | Field::CompendiumStat(..)
+            | Field::NewEntry(_) => Tab::Compendium,
             Field::Skill(..) => Tab::Demons,
             f if f.is_stat() => Tab::Nahobino,
             _ => Tab::Overview,
@@ -182,6 +182,10 @@ pub enum Action {
     SetMiracle(u16, u8),
     /// Register the demon in this stock slot, with this ID, in the Compendium, or not.
     Register(usize, u16, bool),
+    /// Open the dialog for choosing a demon never had to register in the Compendium.
+    AskNewDemon,
+    /// Register a demon never had in the Compendium, at its base level, or not.
+    AddEntry(u16, bool),
     Undo,
     Redo,
     ToggleChanges,
@@ -795,6 +799,24 @@ impl EditorApp {
             Action::Register(slot, id, register) => {
                 if let Some(session) = &mut self.session {
                     session.set_registering(slot, id, register, time);
+                }
+            }
+            Action::AskNewDemon => {
+                ctx.data_mut(|d| d.remove::<bool>(egui::Id::new(dialogs::SKILL_SEARCH_FOCUSED)));
+                self.dialog = Some(Dialog::NewDemon {
+                    query: String::new(),
+                });
+            }
+            Action::AddEntry(id, add) => {
+                if add {
+                    self.dialog = None;
+                }
+                if let Some(session) = &mut self.session {
+                    session.set_adding(id, add, time);
+                }
+                // Show the demon just chosen.
+                if add {
+                    ctx.data_mut(|d| d.insert_temp(egui::Id::new(compendium::CHOSEN), id));
                 }
             }
             Action::SetMiracle(id, state) => {

@@ -459,8 +459,8 @@ fn changes_a_compendium_entry() {
     // the one in stock: Strength 25, all natural.
     assert!(ui.sees("Demon 7"));
     assert!(ui.sees("Natural 25 · bonuses 0"));
-    // All tried in the game, so none is marked.
-    assert!(!ui.sees("UNTRIED"));
+    // The stats are tried in the game, so only registering a new demon is marked.
+    assert_eq!(ui.find_all("UNTRIED").len(), 1);
     for _ in 0..3 {
         ui.click_nth("+", 2);
     }
@@ -647,6 +647,55 @@ fn registers_a_demon_in_the_compendium() {
     // After writing, both are as they are now, and the Compendium tab lists three.
     assert!(ui.sees("Registered, as it is now."));
     ui.click("Compendium");
+    assert!(ui.sees("3 demons registered"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn registers_a_demon_never_had() {
+    let (dir, mut ui) = app_with_game("register-new");
+    let slot = dir.join("saves").join(USER).join("GameSave07.sav");
+    ui.click("SLOT 07");
+    ui.click("Compendium");
+    assert!(ui.sees("2 demons registered"));
+    ui.click("Register a demon…");
+    assert!(ui.sees("Register a demon in the Compendium"));
+    // Demons in stock (115, 201) and registered (7) aren't offered.
+    ui.type_text("demon 12");
+    assert!(ui.sees("Race 0 · Lv 13"));
+    ui.click_nth("Register", 0);
+    assert!(ui.app.dialog().is_none());
+    assert!(ui.sees("Lv 13 · when written"));
+    assert!(ui.sees("Demon 12: Compendium"));
+    assert!(ui.sees("Registered at level 13"));
+    ui.set_scale(2.0);
+    ui.snapshot("22-register-new");
+    ui.set_scale(1.0);
+    // Offered no more while it's being registered.
+    let session = ui.app.session().unwrap();
+    assert!(!session.addable().iter().any(|d| d.id == 12));
+    assert!(!session
+        .addable()
+        .iter()
+        .any(|d| [7, 115, 201].contains(&d.id)));
+    ui.click("Write to Slot 07…");
+    ui.click("Write to Slot 07");
+    assert!(
+        ui.app.dialog().is_none(),
+        "the write is checked and the dialog closes"
+    );
+    let save = GameSave::from_file_bytes(&std::fs::read(&slot).unwrap()).unwrap();
+    let registered: Vec<u16> = save.compendium().iter().map(|r| r.id).collect();
+    assert_eq!(registered, vec![7, 12, 115]);
+    let entry = save.compendium().into_iter().find(|r| r.id == 12).unwrap();
+    assert_eq!((entry.level, entry.exp), (13, 0));
+    // Strength: 20 + 12 + 2, from the sample's table, no bonuses.
+    assert_eq!(save.compendium_stat(12, 2), Some((34, 0)));
+    assert_eq!(
+        save.skill_slot(aogami::game::SkillHolder::Compendium(12), 1),
+        Some((0, 212))
+    );
+    assert_eq!(save.compendium_innate(12), Some(512));
     assert!(ui.sees("3 demons registered"));
     std::fs::remove_dir_all(&dir).unwrap();
 }

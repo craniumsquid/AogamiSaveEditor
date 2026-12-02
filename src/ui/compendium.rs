@@ -10,7 +10,7 @@ use crate::session::{Field, Session};
 use eframe::egui::{self, Align, Id, Layout, Ui};
 
 /// Where the tab keeps which entry is chosen, by demon ID, and what is typed to find one.
-const CHOSEN: &str = "compendium-chosen";
+pub const CHOSEN: &str = "compendium-chosen";
 const SEARCH: &str = "compendium-search";
 
 fn changed(session: &Session, id: u16) -> bool {
@@ -26,7 +26,24 @@ fn changed(session: &Session, id: u16) -> bool {
 pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
     let save = session.save();
     let registered = save.compendium();
-    ui.label(theme::heading("Compendium", 34.0));
+    let adding = session.being_added();
+    ui.horizontal(|ui| {
+        ui.label(theme::heading("Compendium", 34.0));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            let can = session
+                .game()
+                .is_some_and(|g| !g.compendium_demons().is_empty());
+            let button = ui.add_enabled_ui(can, |ui| {
+                widgets::button(ui, "Register a demon…", widgets::Kind::Secondary)
+            });
+            if button.inner.clicked() {
+                actions.push(Action::AskNewDemon);
+            }
+            if !Field::NewEntry(0).tried() {
+                widgets::untried(ui);
+            }
+        });
+    });
     ui.add(
         egui::Label::new(
             egui::RichText::new(format!(
@@ -40,7 +57,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         .wrap(),
     );
     ui.add_space(10.0);
-    if registered.is_empty() {
+    if registered.is_empty() && adding.is_empty() {
         widgets::card(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new("No demons registered yet.").color(theme::MUTED));
@@ -48,13 +65,15 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
         return;
     }
     let chosen_id = Id::new(CHOSEN);
-    let chosen: u16 = ui
-        .data(|d| d.get_temp(chosen_id))
-        .unwrap_or(registered[0].id);
-    let chosen = registered
-        .iter()
-        .find(|r| r.id == chosen)
-        .unwrap_or(&registered[0]);
+    let first = adding
+        .first()
+        .copied()
+        .or(registered.first().map(|r| r.id))
+        .unwrap_or_default();
+    let mut chosen: u16 = ui.data(|d| d.get_temp(chosen_id)).unwrap_or(first);
+    if !adding.contains(&chosen) && !registered.iter().any(|r| r.id == chosen) {
+        chosen = first;
+    }
     let name = |id: u16| {
         session
             .demon_name(id)
@@ -82,6 +101,19 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                 .max_height(560.0)
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 4.0;
+                    for &id in adding
+                        .iter()
+                        .filter(|&&id| name(id).to_lowercase().contains(&query))
+                    {
+                        let level = session
+                            .game()
+                            .and_then(|g| g.demon_base(id))
+                            .map_or(0, |b| b.level);
+                        let line = format!("Lv {level} · when written");
+                        if list_row(ui, &name(id), &line, None, id == chosen, true).clicked() {
+                            ui.data_mut(|d| d.insert_temp(chosen_id, id));
+                        }
+                    }
                     for r in registered
                         .iter()
                         .filter(|r| name(r.id).to_lowercase().contains(&query))
@@ -92,7 +124,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                             &name(r.id),
                             &line,
                             None,
-                            r.id == chosen.id,
+                            r.id == chosen,
                             changed(session, r.id),
                         )
                         .clicked()
@@ -103,6 +135,13 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                 });
         });
         ui.add_space(8.0);
+        if adding.contains(&chosen) {
+            ui.vertical(|ui| new_entry(ui, session, chosen, &name(chosen), actions));
+            return;
+        }
+        let Some(chosen) = registered.iter().find(|r| r.id == chosen) else {
+            return;
+        };
         ui.vertical(|ui| {
             widgets::card(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -150,5 +189,69 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
                 );
             });
         });
+    });
+}
+
+/// A demon being registered new: what its entry will have, from the game's tables, and a way
+/// not to register it.
+fn new_entry(ui: &mut Ui, session: &Session, id: u16, name: &str, actions: &mut Vec<Action>) {
+    let Some(game) = session.game() else {
+        return;
+    };
+    let Some(base) = game.demon_base(id) else {
+        return;
+    };
+    widgets::card(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.label(theme::heading(name, 26.0));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.label(
+                    egui::RichText::new(format!("Lv {}", base.level))
+                        .font(theme::bold(18.0))
+                        .color(theme::FINE),
+                );
+            });
+        });
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(
+                    "Registered when you write to the slot, as the game registers a demon just \
+                     recruited. Its stats and skills can be changed once it's written.",
+                )
+                .color(theme::CHANGED),
+            )
+            .wrap(),
+        );
+        ui.horizontal(|ui| {
+            if widgets::small_button(ui, "Don't register", widgets::Kind::Quiet).clicked() {
+                actions.push(Action::AddEntry(id, false));
+            }
+        });
+        ui.add_space(4.0);
+        widgets::section_title(ui, "Stats");
+        for (stat, value) in base.stats.iter().enumerate() {
+            read_only(ui, demon::STAT_NAMES[stat], &value.to_string());
+        }
+        ui.add_space(8.0);
+        widgets::section_title(ui, "Skills");
+        for (i, skill) in base.skills.iter().enumerate() {
+            read_only(
+                ui,
+                &format!("{}", i + 1),
+                &session.skill_label(*skill as u32),
+            );
+        }
+        ui.add_space(8.0);
+        widgets::section_title(ui, "Read only");
+        if let Some(race) = game.race_name(base.race) {
+            read_only(ui, "Race", race);
+        }
+        let innate = match base.innate {
+            0 => "None".to_owned(),
+            skill => session.skill_label(skill as u32),
+        };
+        read_only(ui, "Innate skill", &innate);
+        read_only(ui, "Number in the game's tables", &format!("#{id}"));
     });
 }

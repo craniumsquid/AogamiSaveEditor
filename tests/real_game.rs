@@ -36,4 +36,16 @@ fn reads_names_and_limits_from_the_game() {
     assert_eq!(garrison.prerequisite, Some(55));
     assert_eq!(garrison.cost, 20);
     assert_eq!(garrison.description, "Increases demon stock by 1.");
+    // The demons the Compendium can hold: every one the game uses but Tao and Yoko, who join
+    // the party. Both forms of Abdiel and of Nuwa are in it.
+    let demons = data.compendium_demons();
+    assert_eq!(demons.len(), 275);
+    assert!(data.demon_base(365).is_none() && data.demon_base(366).is_none());
+    assert!(data.demon_base(240).is_some() && data.demon_base(264).is_some());
+    // Pixie at level 2, as a real save has it; Girimekhala, a Vile, by normal fusion.
+    let pixie = data.demon_base(59).unwrap();
+    assert_eq!((pixie.level, pixie.stats), (2, [32, 82, 2, 4, 7, 8, 6]));
+    let girimekhala = data.demon_base(232).unwrap();
+    assert_eq!(data.race_name(girimekhala.race), Some("Vile"));
+    assert!(!girimekhala.special && data.demon_base(1).unwrap().special);
 }

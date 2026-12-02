@@ -55,6 +55,8 @@ pub enum Dialog {
         slot: Option<usize>,
         query: String,
     },
+    /// Choosing a demon never had to register in the Compendium.
+    NewDemon { query: String },
     /// Something could not be done.
     Problem { title: String, detail: String },
 }
@@ -86,7 +88,9 @@ pub fn show(
                 .inner_margin(Margin::same(24.0))
                 .show(ui, |ui| {
                     ui.set_width(match dialog {
-                        Dialog::FolderPath { .. } | Dialog::Skill { .. } => 640.0,
+                        Dialog::FolderPath { .. }
+                        | Dialog::Skill { .. }
+                        | Dialog::NewDemon { .. } => 640.0,
                         _ => 480.0,
                     });
                     ui.spacing_mut().item_spacing.y = 10.0;
@@ -106,6 +110,7 @@ pub fn show(
                             slot,
                             query,
                         } => skill(ui, *holder, *slot, query, session, actions),
+                        Dialog::NewDemon { query } => new_demon(ui, query, session, actions),
                         Dialog::Problem { title, detail } => problem(ui, title, detail, actions),
                     }
                 });
@@ -393,6 +398,93 @@ fn skill(
                 widgets::row(ui, name, Some(&format!("#{id}")), |ui| {
                     if widgets::small_button(ui, "Choose", Kind::Secondary).clicked() {
                         actions.push(Action::SetSkill(holder, slot, *id));
+                    }
+                });
+            }
+            if matches.len() > SKILLS_SHOWN {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{} more; type more of the name to narrow it down.",
+                        matches.len() - SKILLS_SHOWN
+                    ))
+                    .color(theme::MUTED),
+                );
+            }
+        });
+    buttons(ui, |ui| {
+        if widgets::button(ui, "Cancel", Kind::Quiet).clicked() {
+            actions.push(Action::CloseDialog);
+        }
+    });
+}
+
+fn new_demon(
+    ui: &mut Ui,
+    query: &mut String,
+    session: Option<&Session>,
+    actions: &mut Vec<Action>,
+) {
+    let Some(session) = session else {
+        return;
+    };
+    title(ui, "Register a demon in the Compendium");
+    text(
+        ui,
+        "Demons not yet registered, as the game's tables have them at their base level, with \
+         their base skills, as a demon just recruited is registered. Demons in stock are \
+         registered from the Demons tab, as they are.",
+        theme::TEXT_SOFT,
+    );
+    let response = ui.add(
+        egui::TextEdit::singleline(query)
+            .desired_width(f32::INFINITY)
+            .font(theme::body(15.0))
+            .hint_text("Search by name or race, such as Pixie or Fairy"),
+    );
+    let focused = Id::new(SKILL_SEARCH_FOCUSED);
+    if !ui.data(|d| d.get_temp::<bool>(focused).unwrap_or(false)) {
+        response.request_focus();
+        ui.data_mut(|d| d.insert_temp(focused, true));
+    }
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let typed = words.join(" ");
+    let game = session.game();
+    let race = |r: u16| game.and_then(|g| g.race_name(r)).unwrap_or("").to_owned();
+    let mut matches: Vec<(u16, String, String)> = session
+        .addable()
+        .into_iter()
+        .map(|d| {
+            let name = session
+                .demon_name(d.id)
+                .map_or_else(|| format!("Demon #{}", d.id), str::to_owned);
+            let line = match race(d.race).as_str() {
+                "" => format!("Lv {}", d.level),
+                r => format!("{r} · Lv {}", d.level),
+            };
+            (d.id, name, line)
+        })
+        .filter(|(_, name, line)| {
+            let both = format!("{} {}", name.to_lowercase(), line.to_lowercase());
+            words.iter().all(|w| both.contains(w.as_str()))
+        })
+        .collect();
+    matches.sort_by_key(|(_, name, _)| {
+        let name = name.to_lowercase();
+        (name != typed, !name.starts_with(&typed), name)
+    });
+    egui::ScrollArea::vertical()
+        .max_height(380.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            if matches.is_empty() {
+                ui.label(
+                    egui::RichText::new("No demon to register matches that.").color(theme::MUTED),
+                );
+            }
+            for (id, name, line) in matches.iter().take(SKILLS_SHOWN) {
+                widgets::row(ui, name, Some(line), |ui| {
+                    if widgets::small_button(ui, "Register", Kind::Secondary).clicked() {
+                        actions.push(Action::AddEntry(*id, true));
                     }
                 });
             }

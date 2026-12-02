@@ -170,8 +170,35 @@ editor needs is in `pakchunk0-WindowsNoEditor.pak`. `src/gamedata/` has the layo
 | `L10N/en/Blueprints/Gamedata/BinTable/Item/ItemName` | 896 texts, one per item ID in order; unused IDs say `NOT USED:` |
 | `L10N/en/Blueprints/Gamedata/BinTable/Common/CharacterName` | A text per character ID; a demon's ID in the save is its index |
 | `Blueprints/Gamedata/BinTable/Item/ItemTable` | TBCR tables. Table 0, consumables (100-byte rows): ID at `+0x10`, limit at `+0x3a`. Table 3, key items (16-byte rows): ID at `+0`, limit at `+5` |
-| `L10N/en/Blueprints/Gamedata/BinTable/Common/DevilRace`, `Battle/Skill/SkillName` | Race and skill names, not used yet |
-| `Blueprints/Gamedata/BinTable/Devil/NKMBaseTable` | Each demon's base data, not used yet |
+| `L10N/en/Blueprints/Gamedata/BinTable/Common/DevilRace` | A name per race; a demon's race is a byte in its `NKMBaseTable` row |
+| `L10N/en/Blueprints/Gamedata/BinTable/Battle/Skill/SkillName` | A name per skill: row `n` is skill ID `n + 1` |
+| `Blueprints/Gamedata/BinTable/Devil/NKMBaseTable` | Table 0, 1,201 rows of 464 bytes, row `n` for demon ID `n` (u32 at `+0x00`). See below |
+| `Blueprints/Gamedata/BinTable/Unite/UniteTable` | Fusions. Table 1 the race chart (4-byte rows: two races, the result); table 4 the 62 special fusions (12-byte rows: index, four ingredient IDs, 0 for none, and the result, all u16) |
+
+A demon's row in `NKMBaseTable`, as it is at its base level (u32 unless said):
+
+| Offset | What |
+| --- | --- |
+| `+0x08` | Race (a byte, indexing `DevilRace`); the next byte is set for some demons, such as Zeus and Girimekhala |
+| `+0x14` | Base level |
+| `+0x18` | 1 for a demon the game uses, 0 for the rows named `NOT USED` (a byte) |
+| `+0x30`, `+0x34` | HP and MP |
+| `+0x40`–`+0x50` | Strength, Vitality, Magic, Agility, Luck |
+| `+0x6a` | Set for a demon normal fusion can't make (a byte) |
+| `+0x6b` | Set for special fusions, and for Tao and Yoko, who join the party and aren't fused (a byte) |
+| `+0x84` | Eight skill IDs: the skills it has at its base level |
+| `+0xb4` | (level, skill) pairs: skills it learns as it levels up |
+| `+0x114` | Innate skill |
+| `+0x118` | 28 affinities, as a Compendium entry has them (as u16) |
+| `+0x188` | 12 potentials (i32), as the entry has them (as i16) |
+
+Checked against 1,298 Compendium entries in real saves: affinities, potentials and innate
+skill match every one; the base skills come first in all 564 at the base level; base stats
+match 547 of those (the rest have a point more in a stat or two), and 23 entries the game
+wrote for demons just recruited match what the editor writes byte for byte, but for the
+stamp. Experience in an entry is what has been earned toward the next level, so 0 at the base
+level. The Compendium holds 275 demons: every one used but Tao and Yoko. Abdiel and Nuwa
+each have two rows, both used: the second of each is made by a special fusion from the first.
 
 Checked against the game: the item names match the player's inventory and 894 of
 Kadishutu's 896 (the other two, Marici's Essence and Conqueror's Emblem, are unused in its

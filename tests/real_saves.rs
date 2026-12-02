@@ -128,3 +128,58 @@ fn registering_writes_what_the_game_wrote() {
         "{same} entries registered as the game did, and {counted_on} with counters since risen"
     );
 }
+
+/// Registering a demon never had writes the entry the game wrote for one just recruited: for
+/// each entry still as the game's demon table has the demon at its base level (no experience,
+/// no bonuses, nothing counted, only its base skills), clear it, register the demon from the
+/// table, and compare everything but the stamp. Needs `AOGAMI_GAME` too.
+#[test]
+fn registering_a_new_demon_writes_what_the_game_wrote() {
+    use aogami::layout::compendium;
+    let Some(game) = std::env::var_os("AOGAMI_GAME") else {
+        eprintln!("AOGAMI_GAME isn't set: skipping registering new demons");
+        return;
+    };
+    let game = aogami::gamedata::GameData::load(Path::new(&game)).unwrap();
+    let (mut same, mut grown) = (0, 0);
+    for path in saves() {
+        let bytes = std::fs::read(&path).unwrap();
+        let Ok(save) = GameSave::from_file_bytes(&bytes) else {
+            continue;
+        };
+        if save.check_layout().is_err() {
+            continue;
+        }
+        for r in save.compendium() {
+            let base = game.demon_base(r.id).unwrap_or_else(|| {
+                panic!(
+                    "{}: demon #{} isn't one the Compendium holds",
+                    path.display(),
+                    r.id
+                )
+            });
+            let at = compendium::TABLE + r.id as usize * compendium::SIZE;
+            let entry = save.plain[at..at + compendium::SIZE].to_vec();
+            let mut copy = save.clone();
+            copy.plain[at..at + compendium::SIZE].fill(0);
+            copy.register_new(base).unwrap();
+            let mut written = copy.plain[at..at + compendium::SIZE].to_vec();
+            written[compendium::STAMP] = entry[compendium::STAMP];
+            // Entries the demon has grown into since aren't comparable.
+            let fresh = r.level == base.level
+                && r.exp == 0
+                && entry[..0x40] == written[..0x40]
+                && entry[0xc1] == 0
+                && entry[compendium::SKILLS..compendium::SKILLS + 16]
+                    == written[compendium::SKILLS..compendium::SKILLS + 16];
+            if !fresh {
+                grown += 1;
+                continue;
+            }
+            assert_eq!(written, entry, "{}: demon #{}", path.display(), r.id);
+            same += 1;
+        }
+    }
+    eprintln!("{same} entries registered new as the game did; {grown} grown since");
+    assert!(same > 0 || saves().is_empty());
+}

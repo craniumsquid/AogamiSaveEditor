@@ -1,6 +1,7 @@
 //! A decrypted game save: reading and changing the values [`crate::layout`] knows.
 
 use crate::container;
+use crate::gamedata::DemonBase;
 use crate::gvas::Header;
 use crate::layout::{self, compendium, demon, items, FieldDef, Ty};
 use anyhow::{bail, Context, Result};
@@ -369,21 +370,10 @@ impl GameSave {
             bail!("demon #{id} can't be registered in the Compendium");
         }
         let to = compendium::TABLE + id as usize * compendium::SIZE;
-        // Updating keeps the stamp; registering takes the newest the save has, or 8, as the
-        // game wrote in a real save, if it has none.
+        // Updating keeps the stamp; registering takes the newest the save has.
         let stamp = match self.can_register(id) {
             false => self.plain[to + compendium::STAMP],
-            true => (0..compendium::COUNT)
-                .filter_map(|d| {
-                    let at = compendium::TABLE + d * compendium::SIZE;
-                    let entry = &self.plain[at..at + compendium::SIZE];
-                    entry
-                        .iter()
-                        .any(|&b| b != 0)
-                        .then(|| entry[compendium::STAMP])
-                })
-                .max()
-                .unwrap_or(8),
+            true => self.newest_stamp(),
         };
         let record = &self.plain[from..from + demon::SIZE];
         let mut entry = vec![0u8; compendium::SIZE];
@@ -402,6 +392,64 @@ impl GameSave {
         entry[compendium::STAMP] = stamp;
         entry[compendium::ID..compendium::ID + 2].copy_from_slice(&id.to_le_bytes());
         Ok((id, entry))
+    }
+
+    /// The newest stamp a Compendium entry has in the save, or 8, as the game wrote in a real
+    /// save, if none has one.
+    fn newest_stamp(&self) -> u8 {
+        (0..compendium::COUNT)
+            .filter_map(|d| {
+                let at = compendium::TABLE + d * compendium::SIZE;
+                let entry = &self.plain[at..at + compendium::SIZE];
+                entry
+                    .iter()
+                    .any(|&b| b != 0)
+                    .then(|| entry[compendium::STAMP])
+            })
+            .max()
+            .unwrap_or(8)
+    }
+
+    // An entry has room for the affinities and potentials the game's table gives, as u16.
+    const _ENTRY_FITS: () = assert!(
+        crate::gamedata::demons::AFFINITY_COUNT * 2 == compendium::AFFINITIES_LEN
+            && compendium::POTENTIALS + crate::gamedata::demons::POTENTIAL_COUNT * 2
+                <= compendium::INNATE
+    );
+
+    /// Registers a demon the player hasn't had in the Compendium, as the game registers one
+    /// just recruited: at its base level, with its base stats and skills, no experience and
+    /// nothing counted yet. Only an empty entry is written.
+    pub fn register_new(&mut self, base: &DemonBase) -> Result<()> {
+        let id = base.id;
+        if !self.can_register(id) {
+            bail!("demon #{id} is registered in the Compendium already");
+        }
+        if base.skills.len() > demon::SKILL_COUNT {
+            bail!("demon #{id} has {} skills", base.skills.len());
+        }
+        let mut entry = vec![0u8; compendium::SIZE];
+        let mut put = |at: usize, bytes: &[u8]| entry[at..at + bytes.len()].copy_from_slice(bytes);
+        for (i, stat) in base.stats.iter().enumerate() {
+            put(compendium::NATURAL_STATS + i * 2, &stat.to_le_bytes());
+        }
+        for (i, skill) in base.skills.iter().enumerate() {
+            put(compendium::SKILLS + i * 2, &skill.to_le_bytes());
+        }
+        put(compendium::LEVEL, &base.level.to_le_bytes());
+        put(compendium::ONE, &[1]);
+        put(compendium::STAMP, &[self.newest_stamp()]);
+        for (i, a) in base.affinities.iter().enumerate() {
+            put(compendium::AFFINITIES + i * 2, &a.to_le_bytes());
+        }
+        for (i, p) in base.potentials.iter().enumerate() {
+            put(compendium::POTENTIALS + i * 2, &p.to_le_bytes());
+        }
+        put(compendium::INNATE, &base.innate.to_le_bytes());
+        put(compendium::ID, &id.to_le_bytes());
+        let to = compendium::TABLE + id as usize * compendium::SIZE;
+        self.plain[to..to + compendium::SIZE].copy_from_slice(&entry);
+        Ok(())
     }
 
     /// Whether the demon in a stock slot is in the Compendium, and as it is now: its stats,

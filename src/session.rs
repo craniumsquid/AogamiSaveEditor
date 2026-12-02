@@ -46,6 +46,9 @@ pub enum Field {
     /// ID: 0 left as it is, else its stock slot plus 1. Only for demons not registered as they
     /// are now.
     Register(u16),
+    /// Registering a demon the player hasn't had, as the game's tables have it at its base
+    /// level, by its ID: 0 not, 1 registered.
+    NewEntry(u16),
 }
 
 /// What a miracle's state means, in words.
@@ -113,7 +116,7 @@ impl Field {
             }
             Field::Essence(id) => format!("Essence #{id}"),
             Field::Miracle(id) => format!("Miracle #{id}"),
-            Field::Register(id) => format!("Demon #{id}: Compendium"),
+            Field::Register(id) | Field::NewEntry(id) => format!("Demon #{id}: Compendium"),
         }
     }
 
@@ -137,6 +140,7 @@ impl Field {
             Field::Miracle(_) => true,
             // Updated from slot 1, one demon with a skill added first: as it was in the game.
             Field::Register(_) => true,
+            Field::NewEntry(_) => false,
         }
     }
 
@@ -291,7 +295,7 @@ impl Session {
             (Field::Miracle(id), Some(game)) => game
                 .miracle(id)
                 .map_or_else(|| field.label(), |m| m.name.clone()),
-            (Field::Register(id), _) => format!(
+            (Field::Register(id) | Field::NewEntry(id), _) => format!(
                 "{}: Compendium",
                 self.demon_name(id)
                     .map_or_else(|| format!("Demon #{id}"), str::to_owned)
@@ -339,6 +343,11 @@ impl Session {
                 essence_state(amount, status).to_owned()
             }
             Field::Miracle(_) => miracle_state(value as u8).to_owned(),
+            Field::NewEntry(id) => match (value, self.game().and_then(|g| g.demon_base(id))) {
+                (0, _) => "Not registered".to_owned(),
+                (_, Some(base)) => format!("Registered at level {}", base.level),
+                (_, None) => "Registered".to_owned(),
+            },
             Field::Register(id) => match (value, self.save.can_register(id)) {
                 (0, true) => "Not registered".to_owned(),
                 (0, false) => "Out of date".to_owned(),
@@ -550,6 +559,55 @@ impl Session {
         }
     }
 
+    /// Whether a demon never had will be registered in the Compendium on writing.
+    pub fn adding(&self, id: u16) -> bool {
+        self.value(Field::NewEntry(id)).is_some_and(|v| v != 0)
+    }
+
+    /// Registers a demon never had in the Compendium on writing, at its base level, or
+    /// (`false`) doesn't. Only a demon the Compendium can hold, not registered, and not in
+    /// stock (which registers from the Demons tab, as it is), can be.
+    pub fn set_adding(&mut self, id: u16, add: bool, time: f64) {
+        let offered = self.game().and_then(|g| g.demon_base(id)).is_some()
+            && self.save.can_register(id)
+            && !self.save.demons().iter().any(|d| d.id == id);
+        if !offered {
+            return;
+        }
+        let field = Field::NewEntry(id);
+        let now = *self.values.entry(field).or_insert(0);
+        self.record(vec![(field, now, add as u64)], time);
+        if let Some(step) = self.undo.last_mut() {
+            step.at = f64::NEG_INFINITY;
+        }
+    }
+
+    /// The demons the Compendium can hold that could be registered here: not registered, not
+    /// in stock, and not already being registered.
+    pub fn addable(&self) -> Vec<&crate::gamedata::DemonBase> {
+        let Some(game) = self.game() else {
+            return Vec::new();
+        };
+        let stock: Vec<u16> = self.save.demons().iter().map(|d| d.id).collect();
+        game.compendium_demons()
+            .into_iter()
+            .filter(|d| {
+                self.save.can_register(d.id) && !stock.contains(&d.id) && !self.adding(d.id)
+            })
+            .collect()
+    }
+
+    /// The demons being registered new, by ID.
+    pub fn being_added(&self) -> Vec<u16> {
+        self.values
+            .iter()
+            .filter_map(|(f, &v)| match f {
+                Field::NewEntry(id) if v != 0 => Some(*id),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// A miracle's state as it is now.
     pub fn miracle(&self, id: u16) -> u8 {
         self.value(Field::Miracle(id)).unwrap_or(0) as u8
@@ -654,7 +712,7 @@ impl Session {
                 .essence(id)
                 .map_or(0, |(amount, status)| essence_value(amount, status)),
             Field::Miracle(id) => self.save.miracle(id).unwrap_or(0) as u64,
-            Field::Register(_) => 0,
+            Field::Register(_) | Field::NewEntry(_) => 0,
         }
     }
 
@@ -681,6 +739,7 @@ impl Session {
             Field::Skill(..) | Field::Essence(_) | Field::Miracle(_) | Field::Register(_) => {
                 0..=u64::MAX
             }
+            Field::NewEntry(_) => 0..=1,
             Field::CompendiumStat(id, stat) => {
                 let natural = self.save.compendium_stat(id, stat).map_or(0, |(n, _)| n);
                 natural..=stats::MAX
@@ -818,6 +877,13 @@ impl Session {
                         bail!("the demon to register moved in the stock");
                     }
                 }
+                Field::NewEntry(id) => {
+                    let base = self
+                        .game()
+                        .and_then(|g| g.demon_base(id))
+                        .context("the game's demon tables aren't loaded")?;
+                    save.register_new(base)?
+                }
             }
         }
         Ok(save)
@@ -834,6 +900,7 @@ impl Session {
         for change in self.changes() {
             let held = match change.field {
                 // Registered as it is now.
+                Field::NewEntry(id) => !reopened.save.can_register(id),
                 Field::Register(id) => reopened.save.demons().iter().any(|d| {
                     d.id == id && reopened.save.registration(d.slot) == Some(Registration::Current)
                 }),
