@@ -143,9 +143,13 @@ Each is tried in the game before its field is made editable.
    against 1,298 real entries (see `docs/FORMAT.md`); 23 the game wrote for demons just
    recruited match byte for byte, but for the stamp. A bit near `0x180c8` changed when a
    demon was fused, but no numbering by demon ID fits it; it isn't written.
-10. **Miman found.** Changing how many Miman have been found. Where the save keeps the count,
-    and whether each Miman has its own flag, is to be found by comparing saves from before
-    and after finding one.
+10. **Miman found.** Being worked out. No count is stored: the game counts flags, a bit per
+    Miman found, from `0x62f2`. Saves from before and after finding the 28th have 27 and 28
+    bits set in `0x62f2`–`0x62f8`, and finding it set bit 4 of `0x62f3` and nothing else in
+    the field. Across 26 real saves, bits are set as far as `0x6302`. Where the field ends,
+    and so how many Miman there are, is to be read from the game's `Map/MimanData`. Finding
+    one also cleared two bits at `0x80e7`, not yet understood. Gustave's rewards are a
+    separate matter: raising the count lets the player claim the ones it reaches.
 11. **Switching miracles off.** Set aside for now: where a save keeps a learned miracle
     switched off is to be found the same way.
 
