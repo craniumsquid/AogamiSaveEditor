@@ -706,10 +706,13 @@ fn changes_the_miman_found() {
     let slot = dir.join("saves").join(USER).join("GameSave07.sav");
     ui.click("SLOT 07");
     assert!(ui.sees("Miman found"));
-    // The sample has none found; + marks five.
-    ui.click_nth("+", 2);
+    // The sample has none found; + marks one at a time.
+    for _ in 0..5 {
+        ui.click_nth("+", 2);
+    }
     assert_eq!(ui.app.session().unwrap().value(Field::MimanFound), Some(5));
-    assert!(ui.sees("UNTRIED"));
+    // Tried in the game, so not marked.
+    assert!(!ui.sees("UNTRIED"));
     ui.set_scale(2.0);
     ui.snapshot("23-miman");
     ui.set_scale(1.0);

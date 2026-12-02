@@ -82,7 +82,7 @@ pub fn show(ui: &mut Ui, session: &Session, actions: &mut Vec<Action>) {
              finding isn't added.",
             crate::layout::miman::TOTAL
         );
-        field_row(ui, session, Field::MimanFound, &hint, 5, actions);
+        field_row(ui, session, Field::MimanFound, &hint, 1, actions);
     });
     ui.add_space(12.0);
 

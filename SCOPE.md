@@ -144,12 +144,12 @@ Each is tried in the game before its field is made editable.
    against 1,298 real entries (see `docs/FORMAT.md`); 23 the game wrote for demons just
    recruited match byte for byte, but for the stamp. A bit near `0x180c8` changed when a
    demon was fused, but no numbering by demon ID fits it; it isn't written.
-10. **Miman found.** Built, untried. No count is kept: the game counts a bit per Miman, in
+10. **Miman found.** Built, and tried in the game: raised from 28 to 40 in slot 4, and
+    Gustave gave the rewards for 30, 35 and 40. No count is kept: the game counts a bit per Miman, in
     five areas of 50 bits from `0x62f2` (see `docs/FORMAT.md`). The Overview tab sets how
     many are found, up to the game's 200: raising it marks the first not found, area by
     area; lowering it unmarks the last found. 50 of the 250 bits are never real Miman, and
-    which isn't known, so the game may count fewer than are marked: trying it in the game
-    will show. The 5 Glory each gives on finding isn't added, and two bits at `0x80e7` that
+    which isn't known; filling the first not found counted as expected in the game. The 5 Glory each gives on finding isn't added, and two bits at `0x80e7` that
     finding one cleared aren't understood or written.
 11. **Switching miracles off.** Set aside for now: where a save keeps a learned miracle
     switched off is to be found the same way.
@@ -168,7 +168,8 @@ the game's own files; not yet run against a whole install, only against the part
 Built. Each download, for Windows and for Linux, holds the editor, the command-line tool,
 the guide as a PDF (`docs/HOW-TO-USE.md`, its pictures taken by `tests/guide.rs` on sample
 saves), `THIRD-PARTY-LICENSES.txt` (made by `cargo-about`), and the licences. The Windows
-program carries the icon, in seven sizes.
+editor carries its icon, in seven sizes, and the command-line tool its own, the Nahobeeho
+(`assets/icon/cli-source.webp`, made into `cli.ico` by `packaging/make-icons.py`).
 
 ## Out of scope
 

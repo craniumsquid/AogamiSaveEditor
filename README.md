@@ -22,7 +22,7 @@ Steam Deck.
   once it has grown. Demons never had can be registered too, at their base level.
 - **Essences**: add ones never found, take ones held out, and put used ones back.
 - **Miracles**: not available, available, or learned, with prerequisites kept whole.
-- **Miman found**, up to 200 (not yet tried in the game).
+- **Miman found**, up to 200, so Gustave rewards you for them.
 
 Each of these has been changed in a save that then loaded in the game with the new value.
 Anything added later is marked **UNTRIED** until it has been. The app also shows the demons, the canon, difficulty and play time, and the save file's details.

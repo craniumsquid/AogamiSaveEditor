@@ -228,6 +228,7 @@ them; and no amount in 21 real saves is over its item's limit.
 | Compendium registrations updated by the app in slot 1, one after giving Cait Sith Agi | The Compendium shows each as it is in stock, Agi included |
 | A Compendium entry's Max HP and MP raised by the app, then the demon summoned | Summoned with both |
 | Kelpie, never had, registered by the app from the game's `NKMBaseTable` | In the Compendium |
+| Miman found raised from 28 to 40 by the app, in slot 4 | Gustave gave the rewards for 30, 35 and 40 |
 | Essences, by the app: one never found added, one held taken out, one used put back | Each shown as such in the game |
 | Miracles, by the app: Magatsuhi Wellspring made available, Demon Proficiency III learned with its prerequisites | Offered for purchase again, and learned |
 | Divine Garrison VII learned, in slot 6, which keeps demon stock 16 | The game shows 18 |

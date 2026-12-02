@@ -145,7 +145,8 @@ impl Field {
             Field::Register(_) => true,
             // Kelpie, never had, registered at its base level: in the Compendium in the game.
             Field::NewEntry(_) => true,
-            Field::MimanFound => false,
+            // Raised from 28 to 40 in slot 4: Gustave gave the rewards for 30, 35 and 40.
+            Field::MimanFound => true,
         }
     }
 

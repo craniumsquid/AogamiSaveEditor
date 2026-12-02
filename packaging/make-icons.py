@@ -1,32 +1,31 @@
-"""Makes every icon file from assets/icon/source.webp, the picture as it was supplied: a
-square on an opaque black ground. Needs Python 3 and Pillow. Run from the repository root
-after changing the source; the results are committed.
+"""Makes every icon file from the pictures as they were supplied, each a ring on an opaque
+black square: assets/icon/source.webp for the editor, and assets/icon/cli-source.webp, the
+Nahobeeho, for the command-line tool. Needs Python 3 and Pillow. Run from the repository root
+after changing a source; the results are committed.
 
 - The black around the ring is made transparent, and the glow fades out into it instead of
   sitting on a black square. Everything inside the ring stays opaque, dark blue included.
 - At 16 and 24 pixels the picture is a blur, so those sizes are a simpler drawing in the same
-  colours: the ring and a floppy disk.
+  colours: the ring and a floppy disk for the editor, and the ring and a prompt for the
+  command-line tool.
 """
 
 from PIL import Image, ImageChops, ImageDraw
 
-SOURCE = "assets/icon/source.webp"
 # Background is anything darker than this (in its brightest channel) that can be reached
 # from the edge of the picture without crossing anything brighter. The ring is near white,
 # so the fill stops at it.
 THRESHOLD = 150
-# The ring, in the source's pixels: its centre and a radius just inside its outer edge.
+# Each picture's ring, in its pixels: its centre and a radius just inside its outer edge.
 # Inside it everything stays opaque, since the ring has gaps where the hair crosses it and
 # the background would otherwise run in.
-RING_CENTRE = (635, 614)
-RING_RADIUS = 525
 # The colours of the source: its navy fill, the ring's blue, and the white of the glyphs.
 NAVY = (2, 10, 70)
 BLUE = (40, 100, 255)
 WHITE = (238, 242, 255)
 
 
-def cut_out(src: Image.Image) -> Image.Image:
+def cut_out(src: Image.Image, centre: tuple, radius: int) -> Image.Image:
     rgb = src.convert("RGB")
     r, g, b = rgb.split()
     bright = ImageChops.lighter(ImageChops.lighter(r, g), b)
@@ -39,7 +38,7 @@ def cut_out(src: Image.Image) -> Image.Image:
         if reach.getpixel(xy) == 255:
             ImageDraw.floodfill(reach, xy, 128)
     background = reach.point(lambda v: 255 if v == 128 else 0)
-    (cx, cy), radius = RING_CENTRE, RING_RADIUS
+    cx, cy = centre
     disc = (cx - radius, cy - radius, cx + radius, cy + radius)
     ImageDraw.Draw(background).ellipse(disc, fill=0)
 
@@ -59,7 +58,7 @@ def cut_out(src: Image.Image) -> Image.Image:
 
 
 def small(size: int) -> Image.Image:
-    """The ring and a floppy disk, drawn large and scaled down."""
+    """The editor's: the ring and a floppy disk, drawn large and scaled down."""
     s = 512
     im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -74,20 +73,45 @@ def small(size: int) -> Image.Image:
     return im.resize((size, size), Image.LANCZOS)
 
 
-def main() -> None:
-    master = cut_out(Image.open(SOURCE))
+# The command-line tool's colours: the Nahobeeho's navy and its ring's bright blue.
+CLI_NAVY = (4, 8, 60)
+CLI_BLUE = (30, 150, 255)
+
+
+def small_cli(size: int) -> Image.Image:
+    """The command-line tool's: the ring and a prompt, >_, drawn large and scaled down."""
+    s = 512
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.ellipse((8, 8, s - 8, s - 8), fill=CLI_NAVY, outline=CLI_BLUE, width=44)
+    d.line([(140, 170), (250, 256), (140, 342)], fill=WHITE, width=56, joint="curve")
+    d.rectangle((272, 318, 380, 370), fill=WHITE)
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def save(master: Image.Image, small_fn, png: str | None, ico: str) -> None:
     sizes = {n: master.resize((n, n), Image.LANCZOS) for n in (32, 48, 64, 128, 256)}
-    sizes.update({n: small(n) for n in (16, 24)})
-    # The window's icon, and the picture in the README.
-    sizes[256].save("assets/icon/icon.png", optimize=True)
+    sizes.update({n: small_fn(n) for n in (16, 24)})
+    if png:
+        sizes[256].save(png, optimize=True)
     # The Windows program's icon, each size as drawn above.
     order = sorted(sizes)
     sizes[256].save(
-        "assets/icon/icon.ico",
+        ico,
         format="ICO",
         sizes=[(n, n) for n in order],
         append_images=[sizes[n] for n in order if n != 256],
     )
+
+
+def main() -> None:
+    # The editor: its window's icon and the README's picture, and its Windows icon.
+    editor = cut_out(Image.open("assets/icon/source.webp"), (635, 614), 525)
+    save(editor, small, "assets/icon/icon.png", "assets/icon/icon.ico")
+    # The command-line tool: only a Windows icon, as it has no window. Its ring, measured by
+    # where the bright edge is at 180 angles round it, is centred at (624, 608), 575 out.
+    cli = cut_out(Image.open("assets/icon/cli-source.webp"), (624, 608), 555)
+    save(cli, small_cli, None, "assets/icon/cli.ico")
 
 
 if __name__ == "__main__":
